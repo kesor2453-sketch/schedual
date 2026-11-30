@@ -505,6 +505,24 @@
   #psheet{display:none;}
   body.psp #app,body.psp #ciApp,body.psp .toast{display:none !important;}
   body.psp #psheet{display:block;background:#fff;color:#000;padding:0;}
+  .sp-title{font-size:20px;font-weight:800;text-align:center;margin:0 0 6px;}
+  .sp-stats{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:6px;font-size:10px;}
+  .sp-stats .stat{border:1px solid #888;border-radius:6px;padding:4px 8px;background:#fff !important;width:auto;min-width:0;box-shadow:none;}
+  .sp-stats .stat .n{font-size:13px !important;font-weight:800;color:#000 !important;} .sp-stats .stat .l{font-size:10.5px !important;color:#000 !important;white-space:normal !important;}
+  .sp-stats .stat *{color:#000 !important;}
+  #psheet{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  table.sp{border-collapse:collapse;width:100%;font-size:10.5px;color:#000;}
+  table.sp th,table.sp td{border:1px solid #444;padding:1px 3px;text-align:center;line-height:1.15;background:#fff;}
+  table.sp td.date-cell{white-space:nowrap;text-align:left;}
+  table.sp .dayoff-tag{font-size:10.5px !important;}
+  table.sp thead th{background:#e8edf7;font-weight:800;}
+  table.sp tr.weekend td,table.sp tr.we td{background:#fde3e3;}
+  table.sp .col-name-input{border:0;background:none;}
+  table.sp .dow{display:inline !important;font-size:10.5px !important;font-weight:700;}
+  table.sp td.date-cell *{display:inline;}
+  table.sp .today-badge{display:none;}
+  table.sp tr{page-break-inside:avoid;}
+  table.sp{zoom:.78;}
   .ps-title{font-size:18px;font-weight:800;margin:0 0 4px;text-align:center;}
   .ps-sub{text-align:center;color:#000;margin-bottom:12px;font-size:18px;font-weight:800;}
   .ps-page{page-break-after:always;} .ps-page:last-child{page-break-after:auto;}
@@ -617,7 +635,10 @@
         <div class="sync-chip" id="spvSyncStatus" style="display:none;"></div>
         <span id="clinicToggleWrap"></span>
         <div class="stat-row" id="scheduleStatsWrap" style="display:contents;"></div>
-        <div style="flex:none;margin-left:auto;"><button type="button" class="today-btn btn-edit" onclick="openClinicEditor()">✏️ កែប្រែ</button></div>
+        <div style="flex:none;margin-left:auto;display:flex;flex-direction:column;gap:8px;">
+          <button type="button" class="today-btn btn-edit" onclick="openClinicEditor()">✏️ កែប្រែ</button>
+          <button type="button" class="today-btn btn-edit" id="printSchedBtn">🖨️ ព្រីន</button>
+        </div>
       </div>
       <div class="clash-banner" id="clashBanner"></div>
       <div id="scheduleWrap"></div>
@@ -1359,6 +1380,7 @@ function bindMonthNav() {
   });
   document.getElementById('prevMonthPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('prevMonthDocPay').addEventListener('click', function () { shiftMonth(-1); });
+  document.getElementById('printSchedBtn').addEventListener('click', printSchedule);
   document.getElementById('nextMonthDocPay').addEventListener('click', function () { shiftMonth(1); });
   document.getElementById('nextMonthPay').addEventListener('click', function () { shiftMonth(1); });
 
@@ -3908,6 +3930,24 @@ function printAllAttSheets() {
     runPrint('portrait');
   });
 }
+function printSchedule() {
+  var wrap = document.getElementById('scheduleWrap'), tbl = wrap && wrap.querySelector('table.sched');
+  if (!tbl) { showToast('មិនមានតារាងសម្រាប់ព្រីនទេ'); return; }
+  var doc = lindaDoctor();
+  var clone = tbl.cloneNode(true);
+  clone.className = 'sp';
+  clone.querySelectorAll('input,textarea,select').forEach(function (el) {
+    var t = document.createElement('span'); t.textContent = el.value || ''; el.replaceWith(t);
+  });
+  clone.querySelectorAll('button,.today-badge,.cell-add,[contenteditable]').forEach(function (el) { el.removeAttribute('contenteditable'); if (el.tagName === 'BUTTON' || el.classList.contains('today-badge')) el.remove(); });
+  var cols = clone.querySelectorAll('thead tr:last-child th').length;
+  var stats = document.getElementById('scheduleStatsWrap').innerHTML;
+  document.getElementById('psheet').innerHTML =
+    '<div class="sp-title">កាលវិភាគ ' + escapeHtml(monthLabelKm(STATE.year, STATE.month)) + (doc ? ' — ' + escapeHtml(docName(doc)) : '') + '</div>' +
+    '<div class="sp-stats">' + stats + '</div>' + clone.outerHTML;
+  runPrint(cols > 7 ? 'landscape' : 'portrait');
+}
+
 function runPrint(orient) {
   var st = document.createElement('style'); st.textContent = '@media print{@page{size:A4 ' + orient + ';margin:8mm}}'; document.head.appendChild(st);
   document.body.classList.add('psp');
