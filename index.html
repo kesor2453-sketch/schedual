@@ -504,6 +504,7 @@
   .att-tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:#eaf1ff;color:var(--brand);margin:1px;}
   #psheet{display:none;}
   body.psp #app,body.psp #ciApp,body.psp .toast{display:none !important;}
+  body.psp{background:#fff !important;}
   body.psp #psheet{display:block;background:#fff;color:#000;padding:0;}
   .sp-title{font-size:20px;font-weight:800;text-align:center;margin:0 0 6px;}
   .sp-stats{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:6px;font-size:10px;}
@@ -523,6 +524,21 @@
   table.sp .today-badge{display:none;}
   table.sp tr{page-break-inside:avoid;}
   table.sp{zoom:.78;}
+  .cp-head{text-align:center;margin-bottom:8px;}
+  .cp-kh{font-size:21px;font-weight:800;} .cp-en{font-size:17px;font-weight:800;margin-top:2px;} .cp-sub{font-size:15px;font-weight:700;margin-top:6px;}
+  table.cp{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;color:#000;}
+  table.cp th,table.cp td{border:1px solid #444;text-align:center;padding:3px 4px;background:#fff;}
+  table.cp th{background:#e8edf7;font-weight:800;padding:4px;}
+  table.cp td{height:66px;vertical-align:top;}
+  table.cp td.wk{width:7%;font-weight:800;vertical-align:middle;background:#f3f5fa;}
+  table.cp td.out{background:#f1f1f1;}
+  table.cp td.we{background:#fde3e3;}
+  .cp-d{font-weight:800;font-size:11.5px;margin-bottom:3px;} table.cp td.we .cp-d{color:#c00;}
+  .cp-n{font-size:12.5px;line-height:1.3;font-weight:600;}
+  .cp-foot{margin:14px 0 0 auto;width:44%;text-align:center;font-size:13px;line-height:1.8;}
+  .cp-foot .sig{height:52px;}
+  .pm-row{margin-bottom:10px;} .pm-row label{display:block;font-size:12px;color:var(--sub);margin-bottom:3px;font-weight:600;}
+  .pm-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;}
   .ps-title{font-size:18px;font-weight:800;margin:0 0 4px;text-align:center;}
   .ps-sub{text-align:center;color:#000;margin-bottom:12px;font-size:18px;font-weight:800;}
   .ps-page{page-break-after:always;} .ps-page:last-child{page-break-after:auto;}
@@ -637,6 +653,7 @@
         <div class="stat-row" id="scheduleStatsWrap" style="display:contents;"></div>
         <div style="flex:none;margin-left:auto;display:flex;flex-direction:column;gap:8px;">
           <button type="button" class="today-btn btn-edit" onclick="openClinicEditor()">✏️ កែប្រែ</button>
+          <button type="button" class="today-btn btn-edit" id="pasteSchedBtn">📥 បិទភ្ជាប់</button>
           <button type="button" class="today-btn btn-edit" id="printSchedBtn">🖨️ ព្រីន</button>
         </div>
       </div>
@@ -805,6 +822,8 @@
 </div>
 
 <div class="modal-back" id="clinicEditModal"></div>
+<div class="modal-back" id="printModal"></div>
+<div class="modal-back" id="pasteModal"></div>
 <div id="ciApp"><div class="cibox">
   <h2 style="margin:0 0 4px;">⏱️ ចុះវត្តមាន</h2>
   <div style="color:var(--sub);font-size:12.5px;margin-bottom:14px;" id="ciNow"></div>
@@ -1380,7 +1399,8 @@ function bindMonthNav() {
   });
   document.getElementById('prevMonthPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('prevMonthDocPay').addEventListener('click', function () { shiftMonth(-1); });
-  document.getElementById('printSchedBtn').addEventListener('click', printSchedule);
+  document.getElementById('printSchedBtn').addEventListener('click', openPrintChooser);
+  document.getElementById('pasteSchedBtn').addEventListener('click', openPasteSchedule);
   document.getElementById('nextMonthDocPay').addEventListener('click', function () { shiftMonth(1); });
   document.getElementById('nextMonthPay').addEventListener('click', function () { shiftMonth(1); });
 
@@ -3930,6 +3950,169 @@ function printAllAttSheets() {
     runPrint('portrait');
   });
 }
+// ---------- paste a week-grid schedule (Week | Monday … Sunday, date line + 2 name lines) into the schedule ----------
+function parsePastedGrid(text) {
+  var lines = String(text || '').replace(/\r/g, '').split('\n'), out = {}, i = 0;
+  function cells(line) {
+    var parts = line.indexOf('\t') >= 0 ? line.split('\t') : line.split(/ {2,}/);
+    return parts.map(function (x) { return x.trim(); });
+  }
+  var dateRe = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/;
+  while (i < lines.length) {
+    var c = cells(lines[i]), dates = [];
+    c.forEach(function (x, idx) { var m = x.match(dateRe); if (m) dates.push({ idx: idx, ds: m[3] + '-' + pad2(+m[2]) + '-' + pad2(+m[1]) }); });
+    if (!dates.length) { i++; continue; }
+    var rows = [];
+    for (var k = i + 1; k < lines.length && rows.length < 2; k++) {
+      var cc = cells(lines[k]);
+      if (cc.some(function (x) { return dateRe.test(x); })) break;
+      var ne = cc.filter(function (x) { return x && !/^\d{1,2}$/.test(x); });
+      if (!ne.length) { if (rows.length) break; else continue; }
+      rows.push(cc);
+    }
+    rows.forEach(function (rc, r) {
+      var byIdx = dates.every(function (d) { return rc[d.idx] !== undefined; }) && dates.some(function (d) { return rc[d.idx]; });
+      var flat = rc.filter(function (x) { return x && !/^\d{1,2}$/.test(x); });
+      dates.forEach(function (d, n) {
+        var nm = byIdx ? rc[d.idx] : (flat.length === dates.length ? flat[n] : '');
+        if (!nm || /^\d{1,2}$/.test(nm)) return;
+        (out[d.ds] = out[d.ds] || [])[r] = nm;
+      });
+    });
+    i += 1 + rows.length;
+  }
+  return out;
+}
+
+function openPasteSchedule() {
+  var clinics = activeClinicsForMonth(STATE.year, STATE.month), def = clinics.indexOf('HMV') >= 0 ? 'HMV' : clinics[0];
+  var m = document.getElementById('pasteModal');
+  m.innerHTML = '<div class="modal-box" style="max-width:560px;">' +
+    '<div class="ce-title" style="background:var(--spv-bg);color:var(--spv);">📥 បិទភ្ជាប់កាលវិភាគទៅក្នុងកាលវិភាគ</div>' +
+    '<div class="pm-row"><label>គ្លីនិក</label><select class="ce-input" id="psClinic">' + clinics.map(function (c) { return '<option' + (c === def ? ' selected' : '') + '>' + escapeHtml(c) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="pm-row"><label>បិទភ្ជាប់តារាង (ថ្ងៃ-ខែ-ឆ្នាំ មួយជួរ ហើយឈ្មោះ ២ជួរ៖ ព្រឹក / យប់)</label><textarea class="ce-input" id="psText" rows="9" placeholder="01-12-2026&#9;02-12-2026 …"></textarea></div>' +
+    '<label style="font-size:12.5px;display:flex;gap:6px;align-items:center;"><input type="checkbox" id="psOver"> ជំនួសក្រឡាដែលមានឈ្មោះស្រាប់</label>' +
+    '<div id="psPrev" style="margin:10px 0;font-size:13px;line-height:1.6;"></div>' +
+    '<div class="pm-btns" style="margin-top:6px;"><button type="button" class="today-btn btn-edit" id="psGo">✔ ដាក់ចូលកាលវិភាគ</button><button type="button" class="today-btn" id="psClose">បិទ</button></div></div>';
+  m.classList.add('show');
+  function close() { m.classList.remove('show'); m.innerHTML = ''; }
+  m.onclick = function (e) { if (e.target === m) close(); };
+  document.getElementById('psClose').onclick = close;
+  var plan = null;
+  function resolve(name, clinic) {
+    var key = doctorSortKey(name).toLowerCase();
+    var d = STATE.doctors.filter(function (x) { return (x.NameHMV && doctorSortKey(x.NameHMV).toLowerCase() === key) || (x.NameSPV && doctorSortKey(x.NameSPV).toLowerCase() === key); })[0];
+    if (d) return { name: (clinic === 'SPV' ? (d.NameSPV || d.NameHMV) : (d.NameHMV || d.NameSPV)), known: true };
+    return { name: name, known: false };
+  }
+  function build() {
+    var clinic = document.getElementById('psClinic').value, parsed = parsePastedGrid(document.getElementById('psText').value);
+    var dates = Object.keys(parsed).sort(), prev = document.getElementById('psPrev'), over = document.getElementById('psOver').checked;
+    plan = null;
+    if (!dates.length) { prev.innerHTML = '<span style="color:var(--sub);">បិទភ្ជាប់តារាងខាងលើ ដើម្បីមើលជាមុន</span>'; return; }
+    var ym = dates[0].slice(0, 7), mk = ym, y = +ym.slice(0, 4), mo = +ym.slice(5, 7);
+    var cols = STATE.slotColumns.filter(function (c) { return c.clinic === clinic && columnActiveInMonth(c, mk); });
+    var dayCol = cols.filter(function (c) { return c.period !== 'NIGHT'; })[0], nightCol = cols.filter(function (c) { return c.period === 'NIGHT'; })[0];
+    var sets = [], skipped = 0, unknown = {}, replaced = 0;
+    dates.forEach(function (ds) {
+      [[0, dayCol], [1, nightCol]].forEach(function (p) {
+        var nm = parsed[ds][p[0]]; if (!nm || !p[1]) return;
+        var r = resolve(nm, clinic); if (!r.known) unknown[nm] = true;
+        var row = rowForDate(ds), cur = row && row[p[1].field];
+        if (cur && cur !== r.name) { if (!over) { skipped++; return; } replaced++; }
+        if (cur === r.name) return;
+        sets.push({ date: ds, field: p[1].field, value: r.name });
+      });
+    });
+    plan = { sets: sets, y: y, mo: mo };
+    prev.innerHTML = 'រកឃើញ <b>' + dates.length + '</b> ថ្ងៃ (' + escapeHtml(monthLabelKm(y, mo)) + ') → នឹងដាក់ <b>' + sets.length + '</b> ក្រឡា' +
+      (!dayCol || !nightCol ? '<br><span style="color:#c00;">⚠ គ្លីនិកនេះមិនមានជួរ ' + (!dayCol ? 'ព្រឹក' : 'យប់') + ' ក្នុងខែនេះ</span>' : '') +
+      (skipped ? '<br>រំលង ' + skipped + ' ក្រឡាដែលមានឈ្មោះស្រាប់ (ដាក់ ✔ ខាងលើ ដើម្បីជំនួស)' : '') +
+      (replaced ? '<br><span style="color:#c00;">ជំនួស ' + replaced + ' ក្រឡា</span>' : '') +
+      (Object.keys(unknown).length ? '<br>⚠ ឈ្មោះមិនទាន់មានក្នុងបញ្ជីគ្រូពេទ្យ (ដាក់ដូចមាន): ' + escapeHtml(Object.keys(unknown).join(', ')) : '');
+  }
+  document.getElementById('psText').addEventListener('input', build);
+  document.getElementById('psClinic').addEventListener('change', build);
+  document.getElementById('psOver').addEventListener('change', build);
+  document.getElementById('psGo').onclick = function () {
+    if (!plan || !plan.sets.length) { showToast('គ្មានអ្វីត្រូវដាក់ចូលទេ'); return; }
+    plan.sets.forEach(function (st) {
+      var row = rowForDate(st.date);
+      if (!row) { row = { Date: st.date }; STATE.scheduleAll.push(row); }
+      row[st.field] = st.value; applyAutoOff(row);
+      STATE.historyAll.unshift({ 'ពេលវេលា': new Date().toISOString().slice(0, 16).replace('T', ' '), 'កាលបរិច្ឆេទ': st.date, 'វេន (Field)': st.field, 'ឈ្មោះចាស់': '', 'ឈ្មោះថ្មី': st.value, 'អ្នកប្រើ': 'you' });
+    });
+    if (STATE.historyAll.length > 300) STATE.historyAll.length = 300;
+    STATE.year = plan.y; STATE.month = plan.mo;
+    persistRemoteState(); scheduleBackup();
+    close(); refreshAllMonthViews(); showToast('ដាក់ចូលកាលវិភាគ ' + plan.sets.length + ' ក្រឡា ✓');
+  };
+  build();
+}
+
+var EN_MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+var EN_DOW = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+function printCfgLoad() {
+  var c = {}; try { c = JSON.parse(localStorage.getItem('printCfg') || '{}') || {}; } catch (e) {}
+  return { kh: c.kh || 'មន្ទីរសម្រាកព្យាបាល ហ៊ាង មុន្នីវុធ', en: c.en || 'HEANG MONYVUTH CLINIC', title: c.title || 'វេជ្ជបណ្ឌិត', signer: c.signer || 'ឆាយ ដារ៉ូ', clinic: c.clinic || 'HMV' };
+}
+function openPrintChooser() {
+  var cfg = printCfgLoad(), clinics = activeClinicsForMonth(STATE.year, STATE.month);
+  if (clinics.indexOf(cfg.clinic) < 0) cfg.clinic = clinics.indexOf('HMV') >= 0 ? 'HMV' : clinics[0];
+  var dflt = STATE.year + '-' + pad2(STATE.month) + '-01';
+  var m = document.getElementById('printModal');
+  m.innerHTML = '<div class="modal-box" style="max-width:480px;">' +
+    '<div class="ce-title" style="background:var(--spv-bg);color:var(--spv);">🖨️ ព្រីន — ' + escapeHtml(monthLabelKm(STATE.year, STATE.month)) + '</div>' +
+    '<div class="pm-btns" style="margin-top:0;"><button type="button" class="today-btn" id="pmList">📋 ព្រីនតារាងបញ្ជី (ដូចលើអេក្រង់)</button></div>' +
+    '<hr style="border:0;border-top:1px solid var(--line);margin:14px 0;">' +
+    '<div style="font-weight:700;margin-bottom:8px;">🗓️ ព្រីនជាប្រតិទិនសប្តាហ៍ (សន្លឹកគ្លីនិក)</div>' +
+    '<div class="pm-row"><label>គ្លីនិក</label><select class="ce-input" id="pmClinic">' + clinics.map(function (c) { return '<option' + (c === cfg.clinic ? ' selected' : '') + '>' + escapeHtml(c) + '</option>'; }).join('') + '</select></div>' +
+    '<div class="pm-row"><label>ឈ្មោះគ្លីនិក (ខ្មែរ)</label><input class="ce-input" id="pmKh" value="' + escapeAttr(cfg.kh) + '"></div>' +
+    '<div class="pm-row"><label>ឈ្មោះគ្លីនិក (English)</label><input class="ce-input" id="pmEn" value="' + escapeAttr(cfg.en) + '"></div>' +
+    '<div class="pm-row"><label>ធ្វើនៅថ្ងៃទី</label><input type="date" class="ce-input" id="pmDate" value="' + dflt + '"></div>' +
+    '<div class="pm-row" style="display:flex;gap:8px;"><div style="flex:1;"><label>ងារ</label><input class="ce-input" id="pmTitle" value="' + escapeAttr(cfg.title) + '"></div><div style="flex:2;"><label>ឈ្មោះអ្នកចុះហត្ថលេខា</label><input class="ce-input" id="pmSigner" value="' + escapeAttr(cfg.signer) + '"></div></div>' +
+    '<div class="pm-btns"><button type="button" class="today-btn btn-edit" id="pmCal">🖨️ ព្រីនប្រតិទិន</button><button type="button" class="today-btn" id="pmClose">បិទ</button></div></div>';
+  m.classList.add('show');
+  function close() { m.classList.remove('show'); m.innerHTML = ''; }
+  document.getElementById('pmClose').onclick = close;
+  m.onclick = function (e) { if (e.target === m) close(); };
+  document.getElementById('pmList').onclick = function () { close(); printSchedule(); };
+  document.getElementById('pmCal').onclick = function () {
+    var c = { kh: document.getElementById('pmKh').value.trim(), en: document.getElementById('pmEn').value.trim(), title: document.getElementById('pmTitle').value.trim(), signer: document.getElementById('pmSigner').value.trim(), clinic: document.getElementById('pmClinic').value };
+    try { localStorage.setItem('printCfg', JSON.stringify(c)); } catch (e) {}
+    c.date = document.getElementById('pmDate').value || dflt;
+    close(); printCalendar(c);
+  };
+}
+
+function printCalendar(cfg) {
+  var y = STATE.year, m = STATE.month, nd = daysInMonth(y, m), mk = monthKey(y, m);
+  var cols = STATE.slotColumns.filter(function (c) { return c.clinic === cfg.clinic && columnActiveInMonth(c, mk); });
+  function clean(v) { return String(v || '').replace(/^\s*វេជ្ជ\.?\s*/, '').trim(); }
+  function names(ds, night) {
+    var row = rowForDate(ds); if (!row) return '';
+    return cols.filter(function (c) { return (c.period === 'NIGHT') === night; }).map(function (c) { return clean(row[c.field]); }).filter(Boolean).join(' / ');
+  }
+  var off = (new Date(y, m - 1, 1).getDay() + 6) % 7, total = Math.ceil((off + nd) / 7) * 7, rows = '';
+  for (var i = 0; i < total; i += 7) {
+    var tr = '<tr><td class="wk">' + (i / 7 + 1) + '</td>';
+    for (var j = 0; j < 7; j++) {
+      var d = i + j - off + 1;
+      if (d < 1 || d > nd) { tr += '<td class="out"></td>'; continue; }
+      var ds = y + '-' + pad2(m) + '-' + pad2(d), a = names(ds, false), b = names(ds, true);
+      tr += '<td class="' + (j >= 5 ? 'we' : '') + '"><div class="cp-d">' + pad2(d) + '-' + pad2(m) + '-' + y + '</div>' +
+        '<div class="cp-n">' + (a ? escapeHtml(a) : '—') + '</div><div class="cp-n">' + (b ? escapeHtml(b) : '—') + '</div></td>';
+    }
+    rows += tr + '</tr>';
+  }
+  var p = String(cfg.date).split('-');
+  document.getElementById('psheet').innerHTML =
+    '<div class="cp-head"><div class="cp-kh">' + escapeHtml(cfg.kh) + '</div><div class="cp-en">' + escapeHtml(cfg.en) + '</div><div class="cp-sub">Schedule for ' + EN_MONTHS[m - 1] + '</div></div>' +
+    '<table class="cp"><thead><tr><th style="width:7%;">Week</th>' + EN_DOW.map(function (d) { return '<th>' + d + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<div class="cp-foot">ធ្វើនៅថ្ងៃទី ' + escapeHtml(p[2] || '') + ' ខែ ' + escapeHtml(p[1] || '') + ' ឆ្នាំ ' + escapeHtml(p[0] || '') + '<div class="sig"></div><b>' + escapeHtml(cfg.title) + ' ' + escapeHtml(cfg.signer) + '</b></div>';
+  runPrint('landscape');
+}
+
 function printSchedule() {
   var wrap = document.getElementById('scheduleWrap'), tbl = wrap && wrap.querySelector('table.sched');
   if (!tbl) { showToast('មិនមានតារាងសម្រាប់ព្រីនទេ'); return; }
