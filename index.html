@@ -3941,10 +3941,9 @@ function printSchedule() {
   });
   clone.querySelectorAll('button,.today-badge,.cell-add,[contenteditable]').forEach(function (el) { el.removeAttribute('contenteditable'); if (el.tagName === 'BUTTON' || el.classList.contains('today-badge')) el.remove(); });
   var cols = clone.querySelectorAll('thead tr:last-child th').length;
-  var stats = document.getElementById('scheduleStatsWrap').innerHTML;
   document.getElementById('psheet').innerHTML =
     '<div class="sp-title">កាលវិភាគ ' + escapeHtml(monthLabelKm(STATE.year, STATE.month)) + (doc ? ' — ' + escapeHtml(docName(doc)) : '') + '</div>' +
-    '<div class="sp-stats">' + stats + '</div>' + clone.outerHTML;
+    clone.outerHTML;
   runPrint(cols > 7 ? 'landscape' : 'portrait');
 }
 
