@@ -637,6 +637,9 @@
   table.sched{table-layout:fixed;width:100%;}
   table.sched thead tr:last-child th:first-child,table.sched tbody td.date-cell{width:110px;}
   table.sched td,table.sched th{overflow:hidden;}
+  .col-rs{position:absolute;top:0;right:-5px;width:12px;height:100%;cursor:col-resize;z-index:3;touch-action:none;}
+  .col-rs:hover,.col-rs:active{background:rgba(47,111,237,.28);}
+  table.sched thead th{overflow:visible !important;}
   /* clear divider bar between one clinic and the next */
   table.sched th.clinic-start,table.sched td.clinic-start{border-left:12px solid #7d93bd;box-shadow:inset 1px 0 0 #4a6194, inset -1px 0 0 #4a6194;}
 </style>
@@ -683,6 +686,7 @@
         <div style="flex:none;margin-left:auto;display:flex;flex-direction:column;gap:8px;">
           <button type="button" class="today-btn btn-edit" onclick="openClinicEditor()">✏️ កែប្រែ</button>
           <button type="button" class="today-btn btn-edit" id="pasteSchedBtn">📥 បិទភ្ជាប់</button>
+          <button type="button" class="today-btn btn-edit" id="colResetBtn" title="ទាញគែមក្បាលជួរ ដើម្បីបង្រួម/ពង្រីក — ចុចនេះដើម្បីកំណត់ដើម">↔ ទទឹងដើម</button>
           <button type="button" class="today-btn btn-edit" id="imgSchedBtn">🖼 រូបភាព</button>
           <button type="button" class="today-btn btn-edit" id="printSchedBtn">🖨️ ព្រីន</button>
         </div>
@@ -1433,6 +1437,7 @@ function bindMonthNav() {
   document.getElementById('prevMonthDocPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('printSchedBtn').addEventListener('click', function () { printSchedule(); });
   document.getElementById('imgSchedBtn').addEventListener('click', openImageChooser);
+  document.getElementById('colResetBtn').addEventListener('click', resetColWidths);
   document.getElementById('pasteSchedBtn').addEventListener('click', openPasteSchedule);
   document.getElementById('nextMonthDocPay').addEventListener('click', function () { shiftMonth(1); });
   document.getElementById('nextMonthPay').addEventListener('click', function () { shiftMonth(1); });
@@ -1688,6 +1693,40 @@ function hoursBreakdown(h24, dOnly, nOnly) {
   return '<span style="color:var(--c24);font-weight:700;">២៤ម៉ោង ' + h24 + ' ថ្ងៃ</span> · <span style="color:var(--c12d);font-weight:700;">១២ម៉ោងថ្ងៃ ' + dOnly + '</span> · <span style="color:var(--c12n);font-weight:700;">១២ម៉ោងយប់ ' + nOnly + '</span>';
 }
 
+// ---------- user-adjustable column widths (saved in this browser; used on screen, in print and in the picture) ----------
+function colWPrefs() { try { return JSON.parse(localStorage.getItem('colW') || '{}') || {}; } catch (e) { return {}; } }
+function colWSave(o) { try { localStorage.setItem('colW', JSON.stringify(o)); } catch (e) {} }
+function colHtml(field, dflt) {
+  var w = colWPrefs()[field] || dflt || 0;
+  return '<col data-f="' + field + '"' + (w ? ' style="width:' + w + 'px"' : '') + '>';
+}
+function attachColResizers() {
+  var tbl = document.querySelector('#scheduleWrap table.sched'); if (!tbl) return;
+  var hdrs = tbl.querySelectorAll('thead tr'), hr = hdrs[hdrs.length - 1], cols = tbl.querySelectorAll('colgroup col');
+  [].forEach.call(hr.children, function (th, i) {
+    var col = cols[i]; if (!col) return;
+    th.style.position = 'relative';
+    var h = document.createElement('span'); h.className = 'col-rs'; h.title = 'ទាញដើម្បីបង្រួម/ពង្រីក · ចុចពីរដងដើម្បីកំណត់ដើម';
+    th.appendChild(h);
+    h.addEventListener('dblclick', function () { var o = colWPrefs(); delete o[col.dataset.f]; colWSave(o); renderSchedule(); });
+    h.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); h.setPointerCapture(e.pointerId);
+      var x0 = e.clientX, w0 = th.getBoundingClientRect().width;
+      // freeze every column at its current pixel width so only this one moves
+      [].forEach.call(cols, function (c, k) { var w = hr.children[k].getBoundingClientRect().width; c.style.width = w + 'px'; });
+      tbl.style.tableLayout = 'fixed';
+      function mv(ev) { var w = Math.max(40, Math.round(w0 + ev.clientX - x0)); col.style.width = w + 'px'; }
+      function up() {
+        h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+        var o = colWPrefs(); [].forEach.call(cols, function (c, k) { o[c.dataset.f] = Math.round(parseFloat(c.style.width) || hr.children[k].getBoundingClientRect().width); });
+        colWSave(o); renderSchedule();
+      }
+      h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+  });
+}
+function resetColWidths() { colWSave({}); renderSchedule(); showToast('កំណត់ទទឹងកាឡោនដើមវិញ ✓'); }
+
 function renderSchedule() {
   ROOM_MEMO = {};
   var y = STATE.year, m = STATE.month;
@@ -1738,7 +1777,7 @@ function renderSchedule() {
 
   var html = '';
   window.__hiddenClinics = hiddenClinics; window.__revealedEmpty = revealedEmpty;
-  html += '<div style="overflow-x:auto;"><table class="sched"><colgroup><col style="width:112px;">' + spvCols.concat(otherCols).map(function () { return '<col>'; }).join('') + '</colgroup><thead>' +
+  html += '<div style="overflow-x:auto;"><table class="sched"><colgroup>' + colHtml('date', 112) + spvCols.concat(otherCols).map(function (c) { return colHtml(c.field); }).join('') + '</colgroup><thead>' +
     clinicGroupHeaderRow(spvCols, otherCols) +
     '<tr>' +
     '<th style="text-align:left;">កាលបរិច្ឆេទ</th>' +
@@ -1849,6 +1888,7 @@ function renderSchedule() {
     [h0, h1].forEach(function (hr) { if (!hr) return; var acc = 0; [].forEach.call(hr.children, function (th) { if (cstarts.indexOf(acc) >= 0) th.classList.add('clinic-start'); acc += th.colSpan || 1; }); });
   })();
 
+  attachColResizers();
   bindCellClicks();
 }
 
@@ -4354,8 +4394,10 @@ function printSchedule(forImg) {
   // if the current widths cut a column below its content, fall back to content widths (then scale to the page)
   var cur = avCols.map(function (c) { return parseFloat(c.style.width) || 0; });
   var cut = need.some(function (n, q) { return cur[q] && cur[q] + 1 < n; });
+  var uw = colWPrefs(), useUser = avCols.some(function (c) { return uw[c.dataset.f]; });
   var zw = 1;
-  if (cut || !cur.some(Boolean)) {
+  if (useUser) { need = avCols.map(function (c, q) { return uw[c.dataset.f] || need[q]; }); total = need.reduce(function (a, b) { return a + b; }, 0); }
+  if (useUser || cut || !cur.some(Boolean)) {
     avCols.forEach(function (c, q) { c.style.setProperty('width', need[q] + 'px', 'important'); });
     t.style.setProperty('width', total + 'px', 'important'); t.style.maxWidth = 'none';
     zw = Math.min(1, availW / total);
