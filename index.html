@@ -610,6 +610,20 @@
   .cl-life-n{font-size:22px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums;}
   .cl-life-k{font-size:12px;text-align:right;opacity:.92;font-variant-numeric:tabular-nums;}
   .stat.all .all-break{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.35);font-size:11.5px;font-weight:600;color:rgba(255,255,255,.95);line-height:1.5;}
+
+  /* ===== SPV-style table look (frame, gradient header, separators, date column) ===== */
+  #scheduleWrap > div:not(.sched-note){border:1.5px solid #b9c6dc;border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 2px 10px rgba(30,60,120,.07);}
+  table.sched{border-collapse:separate;border-spacing:0;}
+  table.sched thead th{background:linear-gradient(#f3f7ff,#e6eefc);color:#2a4a8a;font-size:13.5px;font-weight:700;padding:11px 6px;border-bottom:2px solid #8fa3c4;border-right:1px solid #cdd8ec;}
+  table.sched thead th:last-child{border-right:none;}
+  table.sched thead th.period-th.day,table.sched thead th.period-th.night{background:linear-gradient(#f3f7ff,#e6eefc);}
+  table.sched tbody td{border-bottom:1px solid #dde4f0;border-right:1px solid #e6ebf5;}
+  table.sched tbody tr:last-child td{border-bottom:none;}
+  table.sched tbody td:last-child{border-right:none;}
+  table.sched tbody td.date-cell{background:#f7f9fd;border-right:1.5px solid #b9c6dc;color:#1c2a44;}
+  table.sched tbody tr:nth-child(even):not(.weekend):not(.today) td:not(.date-cell){background:#fbfcfe;}
+  table.sched tbody tr.weekend td.date-cell{background:var(--row-we);}
+  table.sched th.grp-start,table.sched td.grp-start{border-left:10px solid #dfe8f6;box-shadow:inset 1px 0 0 #8fa3c4;}
 </style>
 </head>
 <body>
@@ -1799,6 +1813,16 @@ function renderSchedule() {
     banner.classList.remove('show');
   }
 
+  // SPV-style thick separator between clinic / period groups
+  (function () {
+    var all = spvCols.concat(otherCols), starts = [];
+    all.forEach(function (c, i) { if (i > 0 && (c.clinic !== all[i - 1].clinic || c.period !== all[i - 1].period)) starts.push(i + 1); });
+    var tbl = document.querySelector('#scheduleWrap table.sched');
+    if (!tbl || !starts.length) return;
+    var hdr = tbl.querySelectorAll('thead tr'); hdr = hdr[hdr.length - 1];
+    var rows = [hdr].concat([].slice.call(tbl.querySelectorAll('tbody tr')));
+    rows.forEach(function (tr) { starts.forEach(function (ix) { var cell = tr.children[ix]; if (cell) cell.classList.add('grp-start'); }); });
+  })();
 
   bindCellClicks();
 }
@@ -4110,6 +4134,15 @@ function printCalendar(cfg) {
     '<div class="cp-head"><div class="cp-kh">' + escapeHtml(cfg.kh) + '</div><div class="cp-en">' + escapeHtml(cfg.en) + '</div><div class="cp-sub">Schedule for ' + EN_MONTHS[m - 1] + '</div></div>' +
     '<table class="cp"><thead><tr><th style="width:7%;">Week</th>' + EN_DOW.map(function (d) { return '<th>' + d + '</th>'; }).join('') + '</tr></thead><tbody>' + rows + '</tbody></table>' +
     '<div class="cp-foot">ធ្វើនៅថ្ងៃទី ' + escapeHtml(p[2] || '') + ' ខែ ' + escapeHtml(p[1] || '') + ' ឆ្នាំ ' + escapeHtml(p[0] || '') + '<div class="sig"></div><b>' + escapeHtml(cfg.title) + ' ' + escapeHtml(cfg.signer) + '</b></div>';
+  // one font size for every date and name: as large as the LONGEST text allows on a single line
+  try {
+    var cx = document.createElement('canvas').getContext('2d'), fam = getComputedStyle(document.body).fontFamily, longest = '';
+    document.querySelectorAll('#psheet table.cp .cp-d, #psheet table.cp .cp-n').forEach(function (el) { if (el.textContent.length > longest.length) longest = el.textContent; });
+    cx.font = '700 100px ' + fam;
+    var w100 = cx.measureText(longest).width || 1, avail = 128;
+    var fs = Math.max(8, Math.min(14, 100 * avail / w100));
+    document.querySelectorAll('#psheet table.cp .cp-d, #psheet table.cp .cp-n').forEach(function (el) { el.style.fontSize = fs.toFixed(2) + 'px'; el.style.whiteSpace = 'nowrap'; });
+  } catch (e) {}
   runPrint('landscape');
 }
 
