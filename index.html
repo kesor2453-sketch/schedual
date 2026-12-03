@@ -526,9 +526,10 @@
   table.sp{table-layout:fixed;}
   table.sp col:first-child{width:84px !important;}
   table.sp td,table.sp th{overflow:hidden;}
-  table.sp .cell-slot{display:inline-flex !important;align-items:center;justify-content:center !important;gap:4px;white-space:nowrap;width:auto !important;max-width:100%;background:transparent;padding:0 !important;border:0 !important;box-shadow:none !important;}
+  table.sp .cell-slot{display:inline-flex !important;align-items:center;justify-content:center !important;gap:8px;white-space:nowrap;width:auto !important;max-width:100%;background:transparent;padding:0 !important;border:0 !important;box-shadow:none !important;}
   table.sp .cell-slot > span:first-child{flex:none !important;}
-  table.sp .room-badge{margin-left:2px !important;padding:0 6px !important;min-width:0 !important;font-size:.9em !important;}
+  table.sp .room-badge{margin-left:0 !important;padding:0 7px !important;min-width:4.2em !important;box-sizing:border-box;font-size:.9em !important;background:rgba(255,255,255,.85) !important;color:#1c2430 !important;}
+  table.sp td:has(> .cell-slot.spv),table.sp td:has(> .cell-slot.hmv){font-weight:600;}
   table.sp th.grp-start,table.sp td.grp-start{border-left:2px solid #444;box-shadow:none;}
   table.sp th.clinic-start,table.sp td.clinic-start{border-left:4px solid #444;box-shadow:none;}
   .cp-head{text-align:center;margin-bottom:8px;}
@@ -4305,11 +4306,16 @@ function printSchedule() {
     var t = document.createElement('span'); t.textContent = el.value || ''; el.replaceWith(t);
   });
   clone.querySelectorAll('button,.today-badge,.cell-add,[contenteditable]').forEach(function (el) { el.removeAttribute('contenteditable'); if (el.tagName === 'BUTTON' || el.classList.contains('today-badge')) el.remove(); });
+  // name colour fills the WHOLE cell (name + gap + room look as one block)
+  clone.querySelectorAll('td > .cell-slot').forEach(function (cs) {
+    var bg = cs.style.background || cs.style.backgroundColor, col = cs.style.color;
+    if (bg && !cs.classList.contains('empty')) { cs.parentNode.style.setProperty('background', bg, 'important'); if (col) cs.parentNode.style.color = col; cs.style.background = 'none'; }
+  });
   var cols = clone.querySelectorAll('thead tr:last-child th').length;
   document.getElementById('psheet').innerHTML =
     '<div class="sp-title">កាលវិភាគ ' + escapeHtml(monthLabelKm(STATE.year, STATE.month)) + (doc ? ' — ' + escapeHtml(docName(doc)) : '') + '</div>' +
     clone.outerHTML;
-  var orient = cols > 7 ? 'landscape' : 'portrait';
+  var orient = cols > 5 ? 'landscape' : 'portrait';
   // fit to ONE sheet: lay the table out at the real page width, then shrink (zoom) until the height fits
   var ps = document.getElementById('psheet'), mm = 96 / 25.4;
   var pw = (orient === 'landscape' ? 297 : 210) - 16, ph = (orient === 'landscape' ? 210 : 297) - 16;
