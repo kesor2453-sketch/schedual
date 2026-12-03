@@ -528,6 +528,9 @@
   table.sp td,table.sp th{overflow:hidden;}
   table.sp .cell-slot{display:inline-flex !important;align-items:center;justify-content:center !important;gap:8px;white-space:nowrap;width:auto !important;max-width:100%;background:transparent;padding:0 !important;border:0 !important;box-shadow:none !important;}
   table.sp .cell-slot > span:first-child{flex:none !important;}
+  table.sp td.room-end .cell-slot{display:flex !important;justify-content:space-between !important;width:100% !important;gap:6px;}
+  table.sp td.room-end .cell-slot > span:first-child{flex:1 1 auto !important;text-align:center;}
+  table.sp td.room-end .room-badge{flex:none;}
   table.sp .room-badge{margin-left:0 !important;padding:0 7px !important;min-width:4.2em !important;box-sizing:border-box;font-size:.9em !important;background:rgba(255,255,255,.85) !important;color:#1c2430 !important;}
   table.sp td:has(> .cell-slot.spv),table.sp td:has(> .cell-slot.hmv){font-weight:600;}
   table.sp th.grp-start,table.sp td.grp-start{border-left:2px solid #444;box-shadow:none;}
@@ -4322,6 +4325,22 @@ function printSchedule() {
   ps.style.width = Math.floor(pw * mm) + 'px';
   document.body.classList.add('psp');
   var t = ps.querySelector('table.sp'); t.style.zoom = 1;
+  // SPV morning columns (the ones with a room badge): width = longest name + room, badge pinned to the end; the other columns share the rest equally
+  (function () {
+    var rows = [].slice.call(t.querySelectorAll('tbody tr')), ncol = rows[0] ? rows[0].children.length : 0, roomCols = [];
+    for (var ci = 1; ci < ncol; ci++) if (rows.some(function (r) { return r.children[ci] && r.children[ci].querySelector('.room-badge'); })) roomCols.push(ci);
+    if (!roomCols.length || roomCols.length >= ncol - 1) return;
+    rows.forEach(function (r) { roomCols.forEach(function (ci) { if (r.children[ci]) r.children[ci].classList.add('room-end'); }); });
+    t.querySelectorAll('td.room-end .cell-slot').forEach(function (cs) { cs.style.width = 'max-content'; });
+    var W = 0;
+    t.querySelectorAll('td.room-end .cell-slot').forEach(function (cs) { W = Math.max(W, cs.getBoundingClientRect().width); });
+    t.querySelectorAll('td.room-end .cell-slot').forEach(function (cs) { cs.style.width = ''; });
+    var datePx = 84 * 1.0, avail = Math.floor(pw * mm) - datePx, cw = Math.ceil(W + 14);
+    var others = ncol - 1 - roomCols.length, rest = (avail - cw * roomCols.length) / others;
+    if (rest < 60) return;
+    var cg = t.querySelectorAll('colgroup col');
+    for (var k = 1; k < cg.length; k++) cg[k].style.setProperty('width', (roomCols.indexOf(k) >= 0 ? cw : rest) + 'px', 'important');
+  })();
   var h = ps.getBoundingClientRect().height, z = Math.min(1, (ph * mm - 6) / h * 0.93);
   t.style.zoom = z.toFixed(3);
   document.body.classList.remove('psp');
