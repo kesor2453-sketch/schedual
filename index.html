@@ -526,7 +526,7 @@
   table.sp{table-layout:fixed;}
   table.sp col:first-child{width:84px !important;}
   table.sp td,table.sp th{overflow:hidden;}
-  table.sp .cell-slot{display:inline-flex !important;align-items:center;justify-content:center !important;gap:8px;white-space:nowrap;width:auto !important;max-width:100%;background:transparent;padding:0 !important;border:0 !important;box-shadow:none !important;}
+  table.sp .cell-slot{display:inline-flex !important;align-items:center;justify-content:center !important;gap:8px;white-space:nowrap;width:100% !important;box-sizing:border-box;border-radius:8px !important;padding:1px 6px !important;border:0 !important;box-shadow:none !important;}
   table.sp .cell-slot > span:first-child{flex:none !important;}
   table.sp td.room-end .cell-slot{display:flex !important;justify-content:space-between !important;width:100% !important;gap:6px;}
   table.sp td.room-end .cell-slot > span:first-child{flex:1 1 auto !important;text-align:center;}
@@ -4309,11 +4309,6 @@ function printSchedule() {
     var t = document.createElement('span'); t.textContent = el.value || ''; el.replaceWith(t);
   });
   clone.querySelectorAll('button,.today-badge,.cell-add,[contenteditable]').forEach(function (el) { el.removeAttribute('contenteditable'); if (el.tagName === 'BUTTON' || el.classList.contains('today-badge')) el.remove(); });
-  // name colour fills the WHOLE cell (name + gap + room look as one block)
-  clone.querySelectorAll('td > .cell-slot').forEach(function (cs) {
-    var bg = cs.style.background || cs.style.backgroundColor, col = cs.style.color;
-    if (bg && !cs.classList.contains('empty')) { cs.parentNode.style.setProperty('background', bg, 'important'); if (col) cs.parentNode.style.color = col; cs.style.background = 'none'; }
-  });
   var cols = clone.querySelectorAll('thead tr:last-child th').length;
   document.getElementById('psheet').innerHTML =
     '<div class="sp-title">កាលវិភាគ ' + escapeHtml(monthLabelKm(STATE.year, STATE.month)) + (doc ? ' — ' + escapeHtml(docName(doc)) : '') + '</div>' +
@@ -4335,7 +4330,7 @@ function printSchedule() {
     var W = 0;
     t.querySelectorAll('td.room-end .cell-slot').forEach(function (cs) { W = Math.max(W, cs.getBoundingClientRect().width); });
     t.querySelectorAll('td.room-end .cell-slot').forEach(function (cs) { cs.style.width = ''; });
-    var datePx = 84 * 1.0, avail = Math.floor(pw * mm) - datePx, cw = Math.ceil(W + 14);
+    var datePx = 84, avail = Math.floor(pw * mm) - datePx, cw = Math.ceil(W + 12);
     var others = ncol - 1 - roomCols.length, rest = (avail - cw * roomCols.length) / others;
     if (rest < 60) return;
     var cg = t.querySelectorAll('colgroup col');
