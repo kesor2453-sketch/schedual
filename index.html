@@ -4327,14 +4327,16 @@ function printSchedule() {
     if (!roomCols.length || roomCols.length >= ncol - 1) return;
     rows.forEach(function (r) { roomCols.forEach(function (ci) { if (r.children[ci]) r.children[ci].classList.add('room-end'); }); });
     t.querySelectorAll('td.room-end .cell-slot').forEach(function (cs) { cs.style.width = 'max-content'; });
-    var W = 0;
-    t.querySelectorAll('td.room-end .cell-slot').forEach(function (cs) { W = Math.max(W, cs.getBoundingClientRect().width); });
+    var wc = roomCols.map(function (ci) { var m = 0; rows.forEach(function (r) { var cs = r.children[ci] && r.children[ci].querySelector('.cell-slot'); if (cs) m = Math.max(m, cs.getBoundingClientRect().width); }); return m; });
     t.querySelectorAll('td.room-end .cell-slot').forEach(function (cs) { cs.style.width = ''; });
-    var datePx = 84, avail = Math.floor(pw * mm) - datePx, cw = Math.ceil(W + 12);
-    var others = ncol - 1 - roomCols.length, rest = (avail - cw * roomCols.length) / others;
+    // room columns share one equal width; the LAST one (3rd) is a little wider so names + time + room always fit
+    var base = Math.max.apply(null, wc.length > 1 ? wc.slice(0, -1) : wc), lastW = Math.max(base, wc[wc.length - 1]) + (wc.length > 1 ? 14 : 0);
+    var cwl = roomCols.map(function (ci, k) { return Math.ceil((k === roomCols.length - 1 ? lastW : base) + 12); });
+    var datePx = 84, avail = Math.floor(pw * mm) - datePx, cwSum = cwl.reduce(function (a, b) { return a + b; }, 0);
+    var others = ncol - 1 - roomCols.length, rest = (avail - cwSum) / others;
     if (rest < 60) return;
     var cg = t.querySelectorAll('colgroup col');
-    for (var k = 1; k < cg.length; k++) cg[k].style.setProperty('width', (roomCols.indexOf(k) >= 0 ? cw : rest) + 'px', 'important');
+    for (var k = 1; k < cg.length; k++) cg[k].style.setProperty('width', (roomCols.indexOf(k) >= 0 ? cwl[roomCols.indexOf(k)] : rest) + 'px', 'important');
   })();
   var h = ps.getBoundingClientRect().height, z = Math.min(1, (ph * mm - 6) / h * 0.93);
   t.style.zoom = z.toFixed(3);
