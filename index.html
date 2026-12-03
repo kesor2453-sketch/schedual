@@ -523,7 +523,14 @@
   table.sp td.date-cell *{display:inline;}
   table.sp .today-badge{display:none;}
   table.sp tr{page-break-inside:avoid;}
-  table.sp{zoom:.78;}
+  table.sp{table-layout:fixed;}
+  table.sp col:first-child{width:84px !important;}
+  table.sp td,table.sp th{overflow:hidden;}
+  table.sp .cell-slot{display:inline-flex !important;align-items:center;justify-content:center !important;gap:4px;white-space:nowrap;width:auto !important;max-width:100%;background:transparent;padding:0 !important;border:0 !important;box-shadow:none !important;}
+  table.sp .cell-slot > span:first-child{flex:none !important;}
+  table.sp .room-badge{margin-left:2px !important;padding:0 6px !important;min-width:0 !important;font-size:.9em !important;}
+  table.sp th.grp-start,table.sp td.grp-start{border-left:2px solid #444;box-shadow:none;}
+  table.sp th.clinic-start,table.sp td.clinic-start{border-left:4px solid #444;box-shadow:none;}
   .cp-head{text-align:center;margin-bottom:8px;}
   .cp-kh{font-size:21px;font-weight:800;} .cp-en{font-size:17px;font-weight:800;margin-top:2px;} .cp-sub{font-size:15px;font-weight:700;margin-top:6px;}
   table.cp{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px;color:#000;}
@@ -4302,13 +4309,23 @@ function printSchedule() {
   document.getElementById('psheet').innerHTML =
     '<div class="sp-title">កាលវិភាគ ' + escapeHtml(monthLabelKm(STATE.year, STATE.month)) + (doc ? ' — ' + escapeHtml(docName(doc)) : '') + '</div>' +
     clone.outerHTML;
-  runPrint(cols > 7 ? 'landscape' : 'portrait');
+  var orient = cols > 7 ? 'landscape' : 'portrait';
+  // fit to ONE sheet: lay the table out at the real page width, then shrink (zoom) until the height fits
+  var ps = document.getElementById('psheet'), mm = 96 / 25.4;
+  var pw = (orient === 'landscape' ? 297 : 210) - 16, ph = (orient === 'landscape' ? 210 : 297) - 16;
+  ps.style.width = Math.floor(pw * mm) + 'px';
+  document.body.classList.add('psp');
+  var t = ps.querySelector('table.sp'); t.style.zoom = 1;
+  var h = ps.getBoundingClientRect().height, z = Math.min(1, (ph * mm - 6) / h * 0.93);
+  t.style.zoom = z.toFixed(3);
+  document.body.classList.remove('psp');
+  runPrint(orient);
 }
 
 function runPrint(orient) {
   var st = document.createElement('style'); st.textContent = '@media print{@page{size:A4 ' + orient + ';margin:8mm}}'; document.head.appendChild(st);
   document.body.classList.add('psp');
-  var clean = function () { document.body.classList.remove('psp'); document.getElementById('psheet').innerHTML = ''; st.remove(); window.removeEventListener('afterprint', clean); };
+  var clean = function () { document.body.classList.remove('psp'); document.getElementById('psheet').innerHTML = ''; document.getElementById('psheet').style.width = ''; st.remove(); window.removeEventListener('afterprint', clean); };
   window.addEventListener('afterprint', clean);
   setTimeout(function () { window.print(); }, 50);
 }
