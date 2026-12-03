@@ -683,6 +683,7 @@
         <div style="flex:none;margin-left:auto;display:flex;flex-direction:column;gap:8px;">
           <button type="button" class="today-btn btn-edit" onclick="openClinicEditor()">✏️ កែប្រែ</button>
           <button type="button" class="today-btn btn-edit" id="pasteSchedBtn">📥 បិទភ្ជាប់</button>
+          <button type="button" class="today-btn btn-edit" id="imgSchedBtn">🖼 រូបភាព</button>
           <button type="button" class="today-btn btn-edit" id="printSchedBtn">🖨️ ព្រីន</button>
         </div>
       </div>
@@ -1430,7 +1431,8 @@ function bindMonthNav() {
   });
   document.getElementById('prevMonthPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('prevMonthDocPay').addEventListener('click', function () { shiftMonth(-1); });
-  document.getElementById('printSchedBtn').addEventListener('click', printSchedule);
+  document.getElementById('printSchedBtn').addEventListener('click', function () { printSchedule(); });
+  document.getElementById('imgSchedBtn').addEventListener('click', openImageChooser);
   document.getElementById('pasteSchedBtn').addEventListener('click', openPasteSchedule);
   document.getElementById('nextMonthDocPay').addEventListener('click', function () { shiftMonth(1); });
   document.getElementById('nextMonthPay').addEventListener('click', function () { shiftMonth(1); });
@@ -1738,7 +1740,6 @@ function renderSchedule() {
   window.__hiddenClinics = hiddenClinics; window.__revealedEmpty = revealedEmpty;
   html += '<div style="overflow-x:auto;"><table class="sched"><colgroup><col style="width:112px;">' + spvCols.concat(otherCols).map(function () { return '<col>'; }).join('') + '</colgroup><thead>' +
     clinicGroupHeaderRow(spvCols, otherCols) +
-    periodHeaderRow(spvCols, otherCols) +
     '<tr>' +
     '<th style="text-align:left;">កាលបរិច្ឆេទ</th>' +
     spvCols.map(function (c) { return '<th class="group-spv">' + slotHeaderCellHtml(c) + '</th>'; }).join('') +
@@ -4297,7 +4298,8 @@ function printCalendar(cfg) {
   runPrint('landscape');
 }
 
-function printSchedule() {
+function printSchedule(forImg) {
+  if (forImg !== true) forImg = false;
   var wrap = document.getElementById('scheduleWrap'), tbl = wrap && wrap.querySelector('table.sched');
   if (!tbl) { showToast('មិនមានតារាងសម្រាប់ព្រីនទេ'); return; }
   var doc = lindaDoctor();
@@ -4316,6 +4318,7 @@ function printSchedule() {
   // fit to ONE sheet: lay the table out at the real page width, then shrink (zoom) until the height fits
   var ps = document.getElementById('psheet'), mm = 96 / 25.4;
   var pw = (orient === 'landscape' ? 297 : 210) - 16, ph = (orient === 'landscape' ? 210 : 297) - 16;
+  if (forImg) pw = 1600 / mm;   // picture: fixed 1600px wide, no page-height limit
   ps.style.width = Math.floor(pw * mm) + 'px';
   document.body.classList.add('psp');
   var t = ps.querySelector('table.sp'); t.style.zoom = 1;
@@ -4357,17 +4360,71 @@ function printSchedule() {
     t.style.setProperty('width', total + 'px', 'important'); t.style.maxWidth = 'none';
     zw = Math.min(1, availW / total);
   }
-  var h = t.getBoundingClientRect().height + 40, z = Math.min(zw, (ph * mm - 6) / h * 0.93);
+  var h = t.getBoundingClientRect().height + 40, z = forImg ? 1 : Math.min(zw, (ph * mm - 6) / h * 0.93);
+  var imgW = forImg ? (zw < 1 ? total : availW) : 0;
+  if (forImg && zw < 1) ps.style.width = total + 'px';
   // if height (not width) is the limit, widen the columns proportionally so the table still fills the page width
   var cgNow = [].slice.call(t.querySelectorAll('colgroup col')), widths = cgNow.map(function (c) { return parseFloat(c.style.width) || c.getBoundingClientRect().width; });
-  var wsum = widths.reduce(function (a, b) { return a + b; }, 0), target = availW / z;
+  var wsum = widths.reduce(function (a, b) { return a + b; }, 0), target = forImg ? imgW : availW / z;
   if (wsum && target > wsum * 1.01) {
     widths.forEach(function (w, q) { cgNow[q].style.setProperty('width', (w * target / wsum) + 'px', 'important'); });
     t.style.setProperty('width', target + 'px', 'important'); t.style.maxWidth = 'none';
   }
   t.style.zoom = z.toFixed(3);
+  if (forImg) return;          // caller renders the sheet to a picture, then cleans up
   document.body.classList.remove('psp');
   runPrint(orient);
+}
+
+// ---------- schedule as a picture (download / send to Telegram) ----------
+function loadH2C(cb) {
+  if (window.html2canvas) { cb(); return; }
+  var sc = document.createElement('script');
+  sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+  sc.onload = cb;
+  sc.onerror = function () { showToast('⚠ មិនអាចផ្ទុកឧបករណ៍បង្កើតរូបភាពបានទេ — ពិនិត្យអ៊ីនធឺណិត'); };
+  document.head.appendChild(sc);
+}
+function makeScheduleImage(mode) {
+  var ps = document.getElementById('psheet');
+  showToast('កំពុងបង្កើតរូបភាព...');
+  loadH2C(function () {
+    printSchedule(true);
+    if (!ps.querySelector('table.sp')) return;
+    var ym = STATE.year + '-' + pad2(STATE.month), name = 'schedule-' + ym + '.png';
+    function done() { document.body.classList.remove('psp'); ps.innerHTML = ''; ps.style.width = ''; }
+    setTimeout(function () {
+      window.html2canvas(ps, { scale: 2, backgroundColor: '#ffffff', useCORS: true }).then(function (canvas) {
+        done();
+        canvas.toBlob(function (blob) {
+          if (!blob) { showToast('⚠ បង្កើតរូបភាពមិនបាន'); return; }
+          var file = null; try { file = new File([blob], name, { type: 'image/png' }); } catch (e) {}
+          if (mode === 'share' && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'កាលវិភាគ ' + monthLabelKm(STATE.year, STATE.month) }).catch(function () {});
+            return;
+          }
+          var url = URL.createObjectURL(blob), a = document.createElement('a');
+          a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+          showToast(mode === 'share' ? 'ឧបករណ៍នេះមិនគាំទ្រការចែករំលែក — បានទាញយករូបភាព ✓ (ផ្ញើក្នុង Telegram ដោយខ្លួនឯង)' : 'បានទាញយករូបភាពរួចរាល់ ✓');
+        }, 'image/png');
+      }).catch(function (err) { done(); showToast('⚠ ' + err.message); });
+    }, 120);
+  });
+}
+function openImageChooser() {
+  var m = document.getElementById('printModal');
+  m.innerHTML = '<div class="modal-box" style="max-width:380px;"><div class="ce-title" style="background:var(--spv-bg);color:var(--spv);">🖼 កាលវិភាគជារូបភាព — ' + escapeHtml(monthLabelKm(STATE.year, STATE.month)) + '</div>' +
+    '<div class="pm-btns" style="flex-direction:column;gap:8px;margin-top:0;">' +
+    '<button type="button" class="today-btn btn-edit" id="imgDl">⬇ ទាញយករូបភាព (PNG)</button>' +
+    '<button type="button" class="today-btn btn-edit" id="imgShare">✈ ផ្ញើទៅ Telegram (ជ្រើសក្នុងបញ្ជីចែករំលែក)</button>' +
+    '<button type="button" class="today-btn" id="imgClose">បិទ</button></div></div>';
+  m.classList.add('show');
+  function close() { m.classList.remove('show'); m.innerHTML = ''; }
+  m.onclick = function (e) { if (e.target === m) close(); };
+  document.getElementById('imgClose').onclick = close;
+  document.getElementById('imgDl').onclick = function () { close(); makeScheduleImage('download'); };
+  document.getElementById('imgShare').onclick = function () { close(); makeScheduleImage('share'); };
 }
 
 function runPrint(orient) {
