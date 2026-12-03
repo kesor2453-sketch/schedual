@@ -1147,6 +1147,7 @@ function applySpvMirror() {
       mine.NameSPV = sd.NameSPV || '';
       mine.Active = sd.Active !== false;
       mine.Mirrored = true;
+      if (sd.roomPin) mine.roomPin = sd.roomPin; else delete mine.roomPin;
       mine.MirrorColor = mc;
       mine.Color = mc.bg || '';
     });
@@ -1171,6 +1172,7 @@ function applySpvMirror() {
       var v = sr[id] || '';
       if (v) row[id] = v; else if (row[id]) delete row[id];
     });
+    if (sr._room) row._room = sr._room; else if (row._room && hasAny) delete row._room;
   });
 }
 
@@ -1670,6 +1672,7 @@ function hoursBreakdown(h24, dOnly, nOnly) {
 }
 
 function renderSchedule() {
+  ROOM_MEMO = {};
   var y = STATE.year, m = STATE.month;
   var nDays = daysInMonth(y, m);
   var today = new Date();
@@ -2240,13 +2243,140 @@ function updateClinicNameOptions() {
   dl.innerHTML = names.map(function (n) { return '<option value="' + escapeAttr(n) + '"></option>'; }).join('');
 }
 
+// ---------- consultation rooms (ported from the SPV site): rooms rotate daily among the morning names ----------
+var ROOM_ANCHOR = Date.UTC(2026, 10, 12);
+var ROOM_MEMO = {};
+var KM_NUM = ['០','១','២','៣','៤','៥','៦','៧','៨','៩'];
+function kmNum(n) { return String(n).split('').map(function (d) { return KM_NUM[+d]; }).join(''); }
+function roomsOn(ym) { return ym >= '2026-11'; }
+function roomDayOffset(dateStr) {
+  var p = dateStr.split('-');
+  return Math.round((Date.UTC(+p[0], +p[1] - 1, +p[2]) - ROOM_ANCHOR) / 86400000);
+}
+function prevDateStr(dateStr) {
+  var p = dateStr.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]) - 86400000);
+  return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+}
+function cellSegments(v) { return String(v || '').split('+').map(function (x) { return x.trim(); }).filter(Boolean); }
+function parseTimeRange1(v) {
+  if (!v) return null;
+  var m = String(v).match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|—|to|ដល់)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
+  if (!m) return null;
+  var sh = +m[1], sm = +(m[2] || 0), sa = (m[3] || '').toLowerCase();
+  var eh = +m[4], em = +(m[5] || 0), ea = (m[6] || '').toLowerCase();
+  if (!sa) sa = ea;
+  function conv(h, suf) { if (h > 12) return h; if (suf === 'pm' && h < 12) return h + 12; if (suf === 'am' && h === 12) return 0; return h; }
+  if (sh > 24 || eh > 24 || sm > 59 || em > 59) return null;
+  var s0 = conv(sh, sa) + sm / 60, e0 = conv(eh, ea) + em / 60;
+  if (e0 <= s0) e0 += 12;
+  if (e0 <= s0) e0 += 12;
+  if (e0 - s0 > 24 || e0 - s0 <= 0) return null;
+  return { s: s0, e: e0 };
+}
+function parseTimeRange(v) {
+  var segs = cellSegments(v), s0 = null, e0 = null;
+  for (var i = 0; i < segs.length; i++) {
+    var t = parseTimeRange1(segs[i]);
+    if (!t) return null;
+    s0 = s0 === null ? t.s : Math.min(s0, t.s); e0 = e0 === null ? t.e : Math.max(e0, t.e);
+  }
+  return s0 === null ? null : { s: s0, e: e0 };
+}
+function roomSortInfo(raw) { var b = String(baseDoctorName(raw) || '').toLowerCase().replace(/\s+/g, ' ').trim(); return { base: b, last: b.indexOf('ka seyla') !== -1 }; }
+function compareDoctorNamesRoom(a, b) {
+  var ka = roomSortInfo(a), kb = roomSortInfo(b);
+  if (ka.last !== kb.last) return ka.last ? 1 : -1;
+  return ka.base < kb.base ? -1 : (ka.base > kb.base ? 1 : 0);
+}
+function roomPinOf(name) {
+  var d = findDoctorByNameClient(baseDoctorName(name));
+  return (d && d.roomPin) ? +d.roomPin : 0;
+}
+function roomOverride(row, name) { return (row && row._room && name) ? (row._room[baseDoctorName(name)] || 0) : 0; }
+function morningItems(row, dateStr) {
+  var mk = dateStr.slice(0, 7), items = [];
+  STATE.slotColumns.forEach(function (c) {
+    if (c.clinic === 'SPV' && c.period !== 'NIGHT' && columnActiveInMonth(c, mk) && row && row[c.field]) items.push({ field: c.field, value: row[c.field] });
+  });
+  return items;
+}
+function roomUnits(items) {
+  var units = [];
+  items.forEach(function (x) { if (!parseTimeRange(x.value)) units.push([x]); });
+  var timed = items.filter(function (x) { return parseTimeRange(x.value); }).sort(function (a, b) { return parseTimeRange(a.value).s - parseTimeRange(b.value).s; });
+  timed.forEach(function (x) {
+    var t = parseTimeRange(x.value), placed = false;
+    for (var k = 0; k < units.length && !placed; k++) {
+      var ok = units[k].every(function (y) { var u = parseTimeRange(y.value); return u && (t.s >= u.e || u.s >= t.e); });
+      if (ok) { units[k].push(x); placed = true; }
+    }
+    if (!placed) units.push([x]);
+  });
+  units.forEach(function (u) { u.sort(function (a, b) { return items.indexOf(a) - items.indexOf(b); }); });
+  units.sort(function (a, b) { return items.indexOf(a[0]) - items.indexOf(b[0]); });
+  return units;
+}
+function roomMapForDate(dateStr) {
+  if (ROOM_MEMO[dateStr]) return ROOM_MEMO[dateStr];
+  var out = {}, row = rowForDate(dateStr);
+  if (row) {
+    var items = morningItems(row, dateStr), asg = assignRooms(dateStr, row, items);
+    items.forEach(function (x) { if (asg[x.field]) out[baseDoctorName(x.value)] = asg[x.field]; });
+  }
+  ROOM_MEMO[dateStr] = out;
+  return out;
+}
+function assignRooms(dateStr, row, items) {
+  items = items.slice().sort(function (x, y) { return compareDoctorNamesRoom(x.value, y.value); });
+  var res = {}, off = roomDayOffset(dateStr);
+  if (off < 0 || !items.length || !roomsOn(dateStr.slice(0, 7))) return res;
+  var units = roomUnits(items), n = units.length, urooms = new Array(n), taken = {};
+  units.forEach(function (u, i) {
+    for (var q = 0; q < u.length; q++) { var r = roomOverride(row, u[q].value); if (r && r <= n && !taken[r]) { taken[r] = 1; urooms[i] = r; break; } }
+  });
+  units.forEach(function (u, i) {
+    if (urooms[i]) return;
+    for (var q = 0; q < u.length; q++) { var r = roomPinOf(u[q].value); if (r && r <= n && !taken[r]) { taken[r] = 1; urooms[i] = r; break; } }
+  });
+  var free = [];
+  for (var r2 = 1; r2 <= n; r2++) if (!taken[r2]) free.push(r2);
+  var rest = []; units.forEach(function (u, i) { if (!urooms[i]) rest.push(i); });
+  var L = free.length;
+  if (L) {
+    var prev = (off > 0 && off < 400) ? roomMapForDate(prevDateStr(dateStr)) : {};
+    var pick = off % L;
+    for (var k = 0; k < L; k++) {
+      var kk = (off + k) % L, ok = true;
+      for (var z = 0; z < rest.length && ok; z++) {
+        var room = free[(z + kk) % L];
+        units[rest[z]].forEach(function (m) { if (prev[baseDoctorName(m.value)] === room) ok = false; });
+      }
+      if (ok) { pick = kk; break; }
+    }
+    rest.forEach(function (ui, z) { urooms[ui] = free[(z + pick) % L]; });
+  }
+  units.forEach(function (u, i) { u.forEach(function (m) { res[m.field] = urooms[i]; }); });
+  return res;
+}
+function roomForCell(dateStr, field) {
+  var col = slotColumnByField(field);
+  if (!col || col.clinic !== 'SPV' || col.period === 'NIGHT') return 0;
+  var row = rowForDate(dateStr); if (!row || !row[field]) return 0;
+  return assignRooms(dateStr, row, morningItems(row, dateStr))[field] || 0;
+}
+function roomBadge(room) {
+  return '<span class="room-badge" style="display:inline-block;flex:none;margin-left:6px;padding:1px 9px;min-width:3.4em;text-align:center;border-radius:10px;font-size:0.95em;font-weight:700;line-height:1.4;background:rgba(255,255,255,.75);color:#1c2430;border:1px solid rgba(0,0,0,.18);white-space:nowrap;">បន្ទប់ ' + kmNum(room) + '</span>';
+}
+
 function renderSlotCell(dateStr, field, value, clashes) {
   var col = slotColumnByField(field);
   var isSpv = col ? col.clinic === 'SPV' : field.indexOf('SPV') === 0;
   var cls = isSpv ? 'spv' : 'hmv';
   var isClash = value && clashes.indexOf(value) !== -1;
   var display = value ? escapeHtml(value) : '—';
-  var style = value && !isClash ? ' style="' + styleFor(value) + '"' : '';
+  var room = value ? roomForCell(dateStr, field) : 0;
+  if (room) display = '<span style="flex:1;text-align:center;">' + display + '</span>' + roomBadge(room);
+  var style = value && !isClash ? ' style="' + styleFor(value) + (room ? 'display:flex;align-items:center;justify-content:space-between;' : '') + '"' : (room ? ' style="display:flex;align-items:center;justify-content:space-between;"' : '');
   return '<td><div class="cell-slot ' + (value ? cls : 'empty') + (isClash ? ' clash' : '') + (isMirroredSpv(field) ? ' mirrored' : '') +
     '"' + style + ' data-date="' + dateStr + '" data-field="' + field + '" data-value="' + escapeAttr(value || '') + '">' +
     display + '</div></td>';
