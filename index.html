@@ -623,7 +623,13 @@
   table.sched tbody td.date-cell{background:#f7f9fd;border-right:1.5px solid #b9c6dc;color:#1c2a44;}
   table.sched tbody tr:nth-child(even):not(.weekend):not(.today) td:not(.date-cell){background:#fbfcfe;}
   table.sched tbody tr.weekend td.date-cell{background:var(--row-we);}
-  table.sched th.grp-start,table.sched td.grp-start{border-left:10px solid #dfe8f6;box-shadow:inset 1px 0 0 #8fa3c4;}
+  table.sched th.grp-start,table.sched td.grp-start{border-left:4px solid #dfe8f6;box-shadow:inset 1px 0 0 #8fa3c4;}
+  /* equal-width name columns; the date column keeps a fixed width */
+  table.sched{table-layout:fixed;width:100%;}
+  table.sched thead tr:last-child th:first-child,table.sched tbody td.date-cell{width:110px;}
+  table.sched td,table.sched th{overflow:hidden;}
+  /* clear divider bar between one clinic and the next */
+  table.sched th.clinic-start,table.sched td.clinic-start{border-left:12px solid #7d93bd;box-shadow:inset 1px 0 0 #4a6194, inset -1px 0 0 #4a6194;}
 </style>
 </head>
 <body>
@@ -1721,7 +1727,7 @@ function renderSchedule() {
 
   var html = '';
   window.__hiddenClinics = hiddenClinics; window.__revealedEmpty = revealedEmpty;
-  html += '<div style="overflow-x:auto;"><table class="sched"><thead>' +
+  html += '<div style="overflow-x:auto;"><table class="sched"><colgroup><col style="width:112px;">' + spvCols.concat(otherCols).map(function () { return '<col>'; }).join('') + '</colgroup><thead>' +
     clinicGroupHeaderRow(spvCols, otherCols) +
     periodHeaderRow(spvCols, otherCols) +
     '<tr>' +
@@ -1818,13 +1824,19 @@ function renderSchedule() {
 
   // SPV-style thick separator between clinic / period groups
   (function () {
-    var all = spvCols.concat(otherCols), starts = [];
-    all.forEach(function (c, i) { if (i > 0 && (c.clinic !== all[i - 1].clinic || c.period !== all[i - 1].period)) starts.push(i + 1); });
+    var all = spvCols.concat(otherCols), starts = [], cstarts = [];
+    all.forEach(function (c, i) { if (i > 0 && c.clinic !== all[i - 1].clinic) cstarts.push(i + 1); else if (i > 0 && c.period !== all[i - 1].period) starts.push(i + 1); });
     var tbl = document.querySelector('#scheduleWrap table.sched');
-    if (!tbl || !starts.length) return;
+    if (!tbl || (!starts.length && !cstarts.length)) return;
     var hdr = tbl.querySelectorAll('thead tr'); hdr = hdr[hdr.length - 1];
     var rows = [hdr].concat([].slice.call(tbl.querySelectorAll('tbody tr')));
-    rows.forEach(function (tr) { starts.forEach(function (ix) { var cell = tr.children[ix]; if (cell) cell.classList.add('grp-start'); }); });
+    rows.forEach(function (tr) {
+      starts.forEach(function (ix) { var cell = tr.children[ix]; if (cell) cell.classList.add('grp-start'); });
+      cstarts.forEach(function (ix) { var cell = tr.children[ix]; if (cell) cell.classList.add('clinic-start'); });
+    });
+    // the two header rows above use colspans: mark the first th of every clinic group
+    var h0 = tbl.querySelectorAll('thead tr')[0], h1 = tbl.querySelectorAll('thead tr')[1];
+    [h0, h1].forEach(function (hr) { if (!hr) return; var acc = 0; [].forEach.call(hr.children, function (th) { if (cstarts.indexOf(acc) >= 0) th.classList.add('clinic-start'); acc += th.colSpan || 1; }); });
   })();
 
   bindCellClicks();
