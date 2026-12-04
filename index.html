@@ -4657,35 +4657,6 @@ async function ciGo(t) {
   var _rm = refreshAllMonthViews;
   refreshAllMonthViews = function () { var r = _rm.apply(this, arguments); renderAttSheet(); return r; };
   renderQrCard();
-
-  // swipe left / right on the page to go to the next / previous tab
-  var sx = 0, sy = 0, sEl = null;
-  // block the swipe only for form fields, open dialogs, column resize handles, or a wide area that can still scroll in the swipe direction
-  function blocked(el, dx) {
-    if (document.querySelector('.modal-back.show, #cellMenu')) return true;
-    for (var e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
-      var t = e.tagName;
-      if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || (e.classList && e.classList.contains('col-rs'))) return true;
-      if (e.id === 'notifPanel' || e.classList && (e.classList.contains('modal') || e.classList.contains('overlay'))) return true;
-      if (e.scrollWidth > e.clientWidth + 6 && e.id !== 'app') {
-        var ox = getComputedStyle(e).overflowX;
-        if (ox === 'auto' || ox === 'scroll') {
-          var canRight = e.scrollLeft + e.clientWidth < e.scrollWidth - 3, canLeft = e.scrollLeft > 3;
-          if ((dx < 0 && canRight) || (dx > 0 && canLeft)) return true;
-        }
-      }
-    }
-    return false;
-  }
-  document.addEventListener('touchstart', function (e) { var t = e.touches[0]; sx = t.clientX; sy = t.clientY; sEl = e.target; }, { passive: true });
-  document.addEventListener('touchend', function (e) {
-    if (CI_MODE || !sEl) return;
-    var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy, el = sEl; sEl = null;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5 || blocked(el, dx)) return;
-    var tabs = [].slice.call(document.querySelectorAll('.tabs .tab')), i = tabs.findIndex(function (x) { return x.classList.contains('active'); });
-    var j = i + (dx < 0 ? 1 : -1);
-    if (j >= 0 && j < tabs.length) { tabs[j].click(); try { window.scrollTo({ top: 0 }); } catch (err) {} }
-  }, { passive: true });
 })();
 
 function showToast(msg) {
