@@ -683,13 +683,13 @@
         <div class="sync-chip" id="spvSyncStatus" style="display:none;"></div>
         <span id="clinicToggleWrap"></span>
         <div class="stat-row" id="scheduleStatsWrap" style="display:contents;"></div>
-        <div style="flex:none;margin-left:auto;display:flex;flex-direction:column;gap:8px;">
+      </div>
+      <div class="tool-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;">
           <button type="button" class="today-btn btn-edit" onclick="openClinicEditor()">✏️ កែប្រែ</button>
           <button type="button" class="today-btn btn-edit" id="pasteSchedBtn">📥 បិទភ្ជាប់</button>
           <button type="button" class="today-btn btn-edit" id="colResetBtn" title="ទាញគែមក្បាលជួរ ដើម្បីបង្រួម/ពង្រីក — ចុចនេះដើម្បីកំណត់ដើម">↔ ទទឹងដើម</button>
           <button type="button" class="today-btn btn-edit" id="imgSchedBtn">🖼 រូបភាព</button>
           <button type="button" class="today-btn btn-edit" id="printSchedBtn">🖨️ ព្រីន</button>
-        </div>
       </div>
       <div class="clash-banner" id="clashBanner"></div>
       <div id="scheduleWrap"></div>
@@ -4660,12 +4660,20 @@ async function ciGo(t) {
 
   // swipe left / right on the page to go to the next / previous tab
   var sx = 0, sy = 0, sEl = null;
-  function blocked(el) {
-    for (var e = el; e && e !== document.body; e = e.parentElement) {
+  // block the swipe only for form fields, open dialogs, column resize handles, or a wide area that can still scroll in the swipe direction
+  function blocked(el, dx) {
+    if (document.querySelector('.modal-back.show, #cellMenu')) return true;
+    for (var e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
       var t = e.tagName;
-      if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || t === 'BUTTON') return true;
+      if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || (e.classList && e.classList.contains('col-rs'))) return true;
       if (e.id === 'notifPanel' || e.classList && (e.classList.contains('modal') || e.classList.contains('overlay'))) return true;
-      if (e.scrollWidth > e.clientWidth + 6 && getComputedStyle(e).overflowX !== 'visible' && e.id !== 'app') return true;
+      if (e.scrollWidth > e.clientWidth + 6 && e.id !== 'app') {
+        var ox = getComputedStyle(e).overflowX;
+        if (ox === 'auto' || ox === 'scroll') {
+          var canRight = e.scrollLeft + e.clientWidth < e.scrollWidth - 3, canLeft = e.scrollLeft > 3;
+          if ((dx < 0 && canRight) || (dx > 0 && canLeft)) return true;
+        }
+      }
     }
     return false;
   }
@@ -4673,10 +4681,10 @@ async function ciGo(t) {
   document.addEventListener('touchend', function (e) {
     if (CI_MODE || !sEl) return;
     var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy, el = sEl; sEl = null;
-    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5 || blocked(el)) return;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5 || blocked(el, dx)) return;
     var tabs = [].slice.call(document.querySelectorAll('.tabs .tab')), i = tabs.findIndex(function (x) { return x.classList.contains('active'); });
     var j = i + (dx < 0 ? 1 : -1);
-    if (j >= 0 && j < tabs.length) tabs[j].click();
+    if (j >= 0 && j < tabs.length) { tabs[j].click(); try { window.scrollTo({ top: 0 }); } catch (err) {} }
   }, { passive: true });
 })();
 
