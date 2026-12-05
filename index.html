@@ -637,9 +637,10 @@
   table.sched{table-layout:fixed;width:100%;}
   table.sched thead tr:last-child th:first-child,table.sched tbody td.date-cell{width:110px;}
   table.sched td,table.sched th{overflow:hidden;}
-  #incomeEntriesTable .room-badge{min-width:0 !important;padding:0 6px !important;margin-left:0 !important;font-size:11px !important;}
+  #incomeEntriesTable .room-badge,#incomeEntriesTable .room-slot{box-sizing:border-box;width:50px !important;min-width:50px !important;padding:0 !important;margin:0 !important;font-size:11px !important;text-align:center;flex:none;}
+  #incomeEntriesTable .room-slot{display:inline-block;height:1px;visibility:hidden;}
   #incomeEntriesTable td .room-wrap{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:nowrap;}
-  #incomeEntriesTable td .room-wrap input{min-width:0;width:62px !important;flex:0 1 62px;}
+  #incomeEntriesTable td .room-wrap input{min-width:0;width:62px !important;flex:none;}
   .col-rs{position:absolute;top:0;right:-5px;width:12px;height:100%;cursor:col-resize;z-index:3;touch-action:none;}
   .col-rs:hover,.col-rs:active{background:rgba(47,111,237,.28);}
   table.sched thead th{overflow:visible !important;}
@@ -3329,9 +3330,13 @@ function renderIncomeTable() {
       var v = entryByClinic[c] || { consult: 0, ipd: 0 };
       var works = workedClinics.indexOf(c) !== -1 || ((v.consult || 0) > 0 || (v.ipd || 0) > 0);   // a clinic with counts is always editable, even when I was on duty at another clinic that day
       var consultCell = works ? incomeNumberInput(dateStr, c, 'consult', v.consult) : '<span style="color:#c3c9d3;">—</span>';
-      if (works && c === 'SPV') {   // my consultation room that day (from the schedule), shown at the end of the OPD box
-        var myRoom = myRoomForDate(dateStr);
-        if (myRoom) consultCell = '<div class="room-wrap">' + consultCell + roomBadge(myRoom) + '</div>';
+      if (works) {   // every OPD box is the same size; SPV gets a fixed room slot beside it (badge, or an empty slot of equal width)
+        var slot = '';
+        if (c === 'SPV') {
+          var myRoom = myRoomForDate(dateStr);
+          slot = myRoom ? roomBadge(myRoom) : '<span class="room-slot"></span>';
+        }
+        consultCell = '<div class="room-wrap">' + consultCell + slot + '</div>';
       }
       var ipdCell = works ? incomeNumberInput(dateStr, c, 'ipd', v.ipd) : '<span style="color:#c3c9d3;">—</span>';
       return '<td>' + consultCell + '</td><td>' + ipdCell + '</td>';
