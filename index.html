@@ -1840,7 +1840,7 @@ function renderSchedule() {
     html += '<td class="date-cell">' + d + '/' + pad2(m) +
       (isMyDuty ? '<span class="duty-star" title="ថ្ងៃយាមរបស់អ្នក">★</span>' : '') +
       (dateStr === todayStr ? '<span class="today-badge">ថ្ងៃនេះ</span>' : '') +
-      '<span class="dow">' + DOW_KM[dowName] + (trClasses.indexOf('no-me') >= 0 ? ' <span class="dayoff-tag">🛏️ (Dayoff)</span>' : '') + '</span></td>';
+      '<span class="dow">' + DOW_KM[dowName] + (trClasses.indexOf('no-me') >= 0 ? ' <span class="dayoff-tag">🛏️</span>' : '') + '</span></td>';
 
     spvCols.forEach(function (c) { html += renderSlotCell(dateStr, c.field, row[c.field], clashes); });
     // ឈប់សម្រាក: no need to type anything — on every day I'm not on duty it shows DAY OFF by itself
@@ -3342,14 +3342,9 @@ function renderIncomeTable() {
       return '<td>' + consultCell + '</td><td>' + ipdCell + '</td>';
     }).join('');
 
-    // 12-hour shifts get a morning / night tag; 24-hour days need none
-    if (dutyPay && dutyPay.hours === 12 && dutyPay.periods.length === 1) {
-      badges += dutyPay.periods[0].indexOf('NIGHT') !== -1
-        ? '<span style="display:inline-block;background:#e9ebff;color:#3b46b8;font-size:10px;font-weight:700;padding:1px 7px;border-radius:20px;margin-left:4px;">🌙 ១២ម៉ោងយប់</span>'
-        : '<span style="display:inline-block;background:#fff3d6;color:#a66a00;font-size:10px;font-weight:700;padding:1px 7px;border-radius:20px;margin-left:4px;">☀️ ១២ម៉ោងព្រឹក</span>';
-    }
+    var wkEnd = (dow === 0 || dow === 6);
     if (offDuty) badges += '<span style="display:inline-block;background:#ffe3e3;color:#c92a2a;font-size:10px;font-weight:700;padding:1px 6px;border-radius:20px;margin-left:4px;">ក្រៅកាលវិភាគ</span>';
-    html += '<tr' + (offDuty ? ' style="background:#fff1f1;color:#c92a2a;"' : '') + '><td class="date-cell"' + (offDuty ? ' style="color:#c92a2a;"' : '') + '>' + d + '/' + pad2(m) + badges + '<span class="dow">' + DOW_KM[DOW_NAMES_EN[dow]] + '</span></td>' +
+    html += '<tr' + (offDuty ? ' style="background:#fff1f1;color:#c92a2a;"' : '') + '><td class="date-cell"' + (offDuty || wkEnd ? ' style="color:#c92a2a;"' : '') + '>' + d + '/' + pad2(m) + badges + '<span class="dow"' + (wkEnd ? ' style="color:#c92a2a;"' : '') + '>' + DOW_KM[DOW_NAMES_EN[dow]] + '</span></td>' +
       cells +
       '<td>' + roBox(fmtUsd(consultIpdUsd), 'font-weight:600;') + '</td>' +
       '<td>' + roBox(fmtUsd(dutyUsd), 'font-weight:600;' + dutyStyle) + '</td>' +
