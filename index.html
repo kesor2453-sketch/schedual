@@ -637,6 +637,9 @@
   table.sched{table-layout:fixed;width:100%;}
   table.sched thead tr:last-child th:first-child,table.sched tbody td.date-cell{width:110px;}
   table.sched td,table.sched th{overflow:hidden;}
+  #incomeEntriesTable .room-badge{min-width:0 !important;padding:0 6px !important;margin-left:0 !important;font-size:11px !important;}
+  #incomeEntriesTable td .room-wrap{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:nowrap;}
+  #incomeEntriesTable td .room-wrap input{min-width:0;width:62px !important;flex:0 1 62px;}
   .col-rs{position:absolute;top:0;right:-5px;width:12px;height:100%;cursor:col-resize;z-index:3;touch-action:none;}
   .col-rs:hover,.col-rs:active{background:rgba(47,111,237,.28);}
   table.sched thead th{overflow:visible !important;}
@@ -3247,6 +3250,18 @@ function extraNumberInput(clinic, type, val) {
     '" onfocus="this.select()" onchange="updateIncomeExtra(\'' + escapeAttr(clinic) + '\',\'' + type + '\',this.value)">';
 }
 
+function myRoomForDate(dateStr) {
+  var linda = lindaDoctor(), row = rowForDate(dateStr);
+  if (!linda || !row) return 0;
+  var mine = [linda.NameSPV, linda.NameHMV].filter(Boolean).map(function (n) { return String(n).toLowerCase(); }), room = 0;
+  STATE.slotColumns.forEach(function (c) {
+    if (room || c.clinic !== 'SPV' || c.period === 'NIGHT' || !columnActiveInMonth(c, dateStr.slice(0, 7)) || !row[c.field]) return;
+    var hit = cellSegments(row[c.field]).some(function (sg) { return mine.indexOf(String(baseDoctorName(sg)).toLowerCase()) !== -1; });
+    if (hit) room = roomForCell(dateStr, c.field);
+  });
+  return room;
+}
+
 function renderIncomeTable() {
   var y = STATE.year, m = STATE.month;
   var nDays = daysInMonth(y, m);
@@ -3314,6 +3329,10 @@ function renderIncomeTable() {
       var v = entryByClinic[c] || { consult: 0, ipd: 0 };
       var works = workedClinics.indexOf(c) !== -1 || ((v.consult || 0) > 0 || (v.ipd || 0) > 0);   // a clinic with counts is always editable, even when I was on duty at another clinic that day
       var consultCell = works ? incomeNumberInput(dateStr, c, 'consult', v.consult) : '<span style="color:#c3c9d3;">—</span>';
+      if (works && c === 'SPV') {   // my consultation room that day (from the schedule), shown at the end of the OPD box
+        var myRoom = myRoomForDate(dateStr);
+        if (myRoom) consultCell = '<div class="room-wrap">' + consultCell + roomBadge(myRoom) + '</div>';
+      }
       var ipdCell = works ? incomeNumberInput(dateStr, c, 'ipd', v.ipd) : '<span style="color:#c3c9d3;">—</span>';
       return '<td>' + consultCell + '</td><td>' + ipdCell + '</td>';
     }).join('');
