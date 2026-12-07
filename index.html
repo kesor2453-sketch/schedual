@@ -693,6 +693,7 @@
           <button type="button" class="today-btn btn-edit" id="pasteSchedBtn">📥 បិទភ្ជាប់</button>
           <button type="button" class="today-btn btn-edit" id="colResetBtn" title="ទាញគែមក្បាលជួរ ដើម្បីបង្រួម/ពង្រីក — ចុចនេះដើម្បីកំណត់ដើម">↔ ទទឹងដើម</button>
           <button type="button" class="today-btn btn-edit" id="imgSchedBtn">🖼 រូបភាព</button>
+          <button type="button" class="today-btn btn-edit" id="icsBtn">📆 ចូលប្រតិទិន</button>
           <button type="button" class="today-btn btn-edit" id="printSchedBtn">🖨️ ព្រីន</button>
       </div>
       <div class="clash-banner" id="clashBanner"></div>
@@ -1441,6 +1442,7 @@ function bindMonthNav() {
   document.getElementById('prevMonthDocPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('printSchedBtn').addEventListener('click', function () { printSchedule(); });
   document.getElementById('imgSchedBtn').addEventListener('click', openImageChooser);
+  document.getElementById('icsBtn').addEventListener('click', exportMyShiftsIcs);
   document.getElementById('colResetBtn').addEventListener('click', resetColWidths);
   document.getElementById('pasteSchedBtn').addEventListener('click', openPasteSchedule);
   document.getElementById('nextMonthDocPay').addEventListener('click', function () { shiftMonth(1); });
@@ -4473,6 +4475,43 @@ function makeScheduleImage(mode) {
     }, 120);
   });
 }
+
+// ---- export my (isLinda) shifts of the shown month as an .ics file → opens in iPhone/iPad/Google Calendar
+function exportMyShiftsIcs() {
+  var linda = lindaDoctor();
+  if (!linda) { showToast('មិនទាន់កំណត់គ្រូពេទ្យ «ខ្ញុំ»'); return; }
+  var mine = [linda.NameSPV, linda.NameHMV].filter(Boolean).map(function (n) { return String(n).toLowerCase(); });
+  var y = STATE.year, m = STATE.month, ym = monthKey(y, m), n = daysInMonth(y, m);
+  var ev = [], stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  function f(d, t) { return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + 'T' + t + '00'; }
+  for (var d = 1; d <= n; d++) {
+    var ds = ym + '-' + pad2(d), row = rowForDate(ds);
+    if (!row) continue;
+    var day = {}, night = {}, any = false;
+    STATE.slotColumns.forEach(function (c) {
+      if (!columnActiveInMonth(c, ym) || !row[c.field]) return;
+      var hit = cellSegments(row[c.field]).some(function (sg) { return mine.indexOf(String(baseDoctorName(sg)).toLowerCase()) !== -1; });
+      if (!hit) return;
+      any = true;
+      (c.period === 'NIGHT' ? night : day)[c.clinic] = 1;
+    });
+    if (!any) continue;
+    var hasD = Object.keys(day).length > 0, hasN = Object.keys(night).length > 0;
+    var cl = Object.keys(day).concat(Object.keys(night)).filter(function (v, i, a) { return a.indexOf(v) === i; }).join('+');
+    var a = new Date(y, m - 1, d), title, st, en;
+    if (hasD && hasN) { title = '🏥 ' + cl + ' ២៤ម៉ោង'; st = f(a, '0700'); en = f(new Date(y, m - 1, d + 1), '0700'); }
+    else if (hasD) { title = '☀️ ' + cl + ' ព្រឹក'; st = f(a, '0700'); en = f(a, '1900'); }
+    else { title = '🌙 ' + cl + ' យប់'; st = f(a, '1900'); en = f(new Date(y, m - 1, d + 1), '0700'); }
+    ev.push('BEGIN:VEVENT', 'UID:duty-' + ds + '@schedule-app', 'DTSTAMP:' + stamp, 'DTSTART;TZID=Asia/Phnom_Penh:' + st, 'DTEND;TZID=Asia/Phnom_Penh:' + en, 'SUMMARY:' + title, 'END:VEVENT');
+  }
+  if (!ev.length) { showToast('គ្មានថ្ងៃធ្វើការក្នុងខែនេះ'); return; }
+  var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//duty schedule//KM', 'CALSCALE:GREGORIAN'].concat(ev, ['END:VCALENDAR']).join('\r\n');
+  var blob = new Blob([ics], { type: 'text/calendar' }), a2 = document.createElement('a');
+  a2.href = URL.createObjectURL(blob); a2.download = 'my-duty-' + ym + '.ics';
+  document.body.appendChild(a2); a2.click(); a2.remove();
+  showToast('បានបង្កើត ' + (ev.length / 8) + ' ថ្ងៃ — បើកឯកសារដើម្បីបន្ថែមចូល Calendar');
+}
+
 function openImageChooser() {
   var m = document.getElementById('printModal');
   m.innerHTML = '<div class="modal-box" style="max-width:380px;"><div class="ce-title" style="background:var(--spv-bg);color:var(--spv);">🖼 កាលវិភាគជារូបភាព — ' + escapeHtml(monthLabelKm(STATE.year, STATE.month)) + '</div>' +
