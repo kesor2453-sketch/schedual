@@ -3518,6 +3518,17 @@ function clinicExtrasSum(mk, clinicName) {
   return clinicExtrasList(mk, clinicName).reduce(function (a, e) { return a + (Number(e.usd) || 0); }, 0);
 }
 
+function clinicDurationText(clinicName) {
+  var ks = Object.keys(STATE.clinicTotals).filter(function (mk) { return (STATE.clinicTotals[mk][clinicName] || 0) > 0; }).sort();
+  if (!ks.length) return '';
+  var a = ks[0].split('-'), b = ks[ks.length - 1].split('-');
+  var span = (Number(b[0]) - Number(a[0])) * 12 + (Number(b[1]) - Number(a[1])) + 1;
+  function yrs(n) { var yy = Math.floor(n / 12), mm = n % 12; return n + ' ខែ' + (yy ? ' (' + yy + ' ឆ្នាំ' + (mm ? ' ' + mm + ' ខែ' : '') + ')' : ''); }
+  var t = 'រយៈពេល ' + yrs(span) + ' · ' + monthLabelKm(Number(a[0]), Number(a[1])) + (span > 1 ? ' → ' + monthLabelKm(Number(b[0]), Number(b[1])) : '');
+  if (ks.length !== span) t += ' · មានទិន្នន័យ ' + ks.length + ' ខែ';
+  return t;
+}
+
 function clinicLifetimeTotal(clinicName) {
   var total = 0;
   Object.keys(STATE.clinicTotals).forEach(function (mk) { total += (STATE.clinicTotals[mk][clinicName] || 0); });
@@ -3650,7 +3661,8 @@ function renderClinicLedger() {
         '</div>' +
         '<div class="cl-life"><div class="cl-life-l">សរុបគ្រប់ខែ · ' + escapeHtml(c) + '</div>' +
         '<div class="cl-life-n">' + fmtUsd(clinicLifetimeTotal(c)) + '</div>' +
-        '<div class="cl-life-k">= ' + fmtKhr(clinicLifetimeTotal(c) * STATE.khrPerUsd) + '</div></div>' +
+        '<div class="cl-life-k">= ' + fmtKhr(clinicLifetimeTotal(c) * STATE.khrPerUsd) + '</div>' +
+        '<div class="cl-life-k" style="margin-top:3px;font-weight:700;">⏱ ' + (clinicDurationText(c) || 'មិនទាន់មានទិន្នន័យ') + '</div></div>' +
         '</div>';
     }).join('');
 
@@ -3700,7 +3712,7 @@ function renderArchivedClinics() {
     STATE.archivedClinics.map(function (c) {
       return '<div class="stat"><div class="n">' + fmtUsd(clinicLifetimeTotal(c)) + '</div>' +
         '<div class="khr">' + fmtKhr(clinicLifetimeTotal(c) * STATE.khrPerUsd) + '</div>' +
-        '<div class="l">' + escapeHtml(c) +
+        '<div class="l">' + escapeHtml(c) + (clinicDurationText(c) ? '<br><span style="font-weight:700;">⏱ ' + clinicDurationText(c) + '</span>' : '') +
         ' <span style="cursor:pointer;color:var(--brand);text-decoration:underline;" onclick="unarchiveClinic(\'' + escapeAttr(c) + '\')">↺ ត្រឡប់</span>' +
         ' <span style="cursor:pointer;color:var(--off);text-decoration:underline;margin-left:6px;" onclick="deleteClinicColumn(\'' + escapeAttr(c) + '\')">✕ លុប</span>' +
         '</div></div>';
