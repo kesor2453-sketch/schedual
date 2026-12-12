@@ -1606,13 +1606,20 @@ function detectClashesLocal(rowObj) {
 }
 
 // ប្រាក់សរុបតាមគ្លីនិក = duty pay + Consult/IPD income, per clinic, for the viewed month (same as the doctors-tab summary)
-function allClinicsTotalLine() {
+function allClinicsTotalLine(doneDutyUsd, todayStr) {
   try {
     var sm = computePayrollClient(STATE.year, STATE.month), inc = computeIncomeSummary(STATE.year, STATE.month) || {};
     if (!sm || !sm.linda) return '';
     var pay = sm.linda.usd || 0, im = 0;
     Object.keys(inc).forEach(function (c) { im += (inc[c] && inc[c].usd) || 0; });
-    return '<div class="stat" style="border-color:#c9bdf5;background:#f6f3ff;"><div class="n" style="color:#5b3fd1;font-size:13.5px !important;line-height:1.5;">សរុបប្រចាំខែ ទាំងអស់គ្លីនិក</div><div class="l" style="color:#5b3fd1;font-weight:700;font-size:13.5px !important;line-height:1.5;margin-top:0;">' + fmtBoth(pay + im) + '</div></div>';
+    // income typed for days up to today (+ duty pay of shifts already worked)
+    var rts = getRatesForMonth(STATE.year, STATE.month), pre = STATE.year + '-' + pad2(STATE.month), imDone = 0;
+    STATE.incomeEntries.forEach(function (e) {
+      if (!e.byClinic || String(e.Date).indexOf(pre) !== 0 || String(e.Date) > todayStr) return;
+      Object.keys(e.byClinic).forEach(function (c) { var v = e.byClinic[c], r = getClinicRate(rts, c); imDone += (v.consult || 0) * r.consult + (v.ipd || 0) * r.ipd; });
+    });
+    var doneTot = (doneDutyUsd || 0) + imDone;
+    return '<div class="stat" style="border-color:#c9bdf5;background:#f6f3ff;"><div class="n" style="color:#5b3fd1;font-size:13.5px !important;line-height:1.5;">សរុបប្រចាំខែ ទាំងអស់គ្លីនិក</div><div class="l" style="color:#5b3fd1;font-weight:700;font-size:13.5px !important;line-height:1.5;margin-top:0;">' + fmtBoth(pay + im) + '</div><div class="l" style="color:#1d6fd1;font-weight:700;font-size:12.5px !important;line-height:1.5;margin-top:4px;">✅ គិតត្រឹមថ្ងៃនេះ ' + fmtBoth(doneTot) + '</div></div>';
   } catch (e) { return ''; }
 }
 
@@ -1750,6 +1757,8 @@ function renderSchedule() {
   var dayDutyCount = 0, h24Count = 0, h12DayCount = 0, h12NightCount = 0;
   var nightDutyCount = 0;
   var dutyClinicCounts = {};
+  var tdNow = new Date(), todayStr = tdNow.getFullYear() + '-' + pad2(tdNow.getMonth() + 1) + '-' + pad2(tdNow.getDate());
+  var doneDays = 0, doneDay = 0, doneNight = 0, doneHours = 0, doneUsd = 0;
   var totalDutyUsd = 0;
   var curMonthKey = monthKey(y, m);
   var visibleCols = STATE.slotColumns.filter(function (c) { return columnActiveInMonth(c, curMonthKey); });
@@ -1815,6 +1824,7 @@ function renderSchedule() {
         if (hitNight) nightDutyCount++;
         if (hitDay && hitNight) h24Count++; else if (hitDay) h12DayCount++; else if (hitNight) h12NightCount++;
         totalDutyUsd += dutyInfo.usd;
+        if (dateStr <= todayStr) { doneDays++; if (hitDay) doneDay++; if (hitNight) doneNight++; doneHours += dutyInfo.hours; doneUsd += dutyInfo.usd; }
 
         // Per-clinic day/night breakdown: figure out, for THIS day, whether
         // each clinic Linda worked was a day shift, a night shift, or both.
@@ -1878,8 +1888,9 @@ function renderSchedule() {
   }).join('');
 
   document.getElementById('scheduleStatsWrap').innerHTML =
-    '<div class="stat"><div class="n" style="font-size:17px;">ថ្ងៃយាម ' + myDutyDayCount + 'ថ្ងៃ នៃ ' + nDays + 'ថ្ងៃ</div><div class="l">ព្រឹក ' + dayDutyCount + ' | យប់ ' + nightDutyCount + '<br>' + hoursBreakdown(h24Count, h12DayCount, h12NightCount) + '<br><b>ម៉ោងធ្វើការសរុប ' + (h24Count * 24 + (h12DayCount + h12NightCount) * 12) + 'ម៉ោង នៃ ' + (nDays * 24) + 'ម៉ោង (' + Math.round((h24Count * 24 + (h12DayCount + h12NightCount) * 12) * 100 / (nDays * 24)) + '%)</b><br><b style="color:#0f8f8f;">ទំនេរ៖</b> ' + hoursBreakdown(nDays - myDutyDayCount, h12NightCount, h12DayCount) + '</div></div>' +
-    payByClinicBox(dutyClinicCounts) + allClinicsTotalLine();
+    '<div class="stat"><div class="n" style="font-size:17px;">ថ្ងៃយាម ' + myDutyDayCount + 'ថ្ងៃ នៃ ' + nDays + 'ថ្ងៃ</div><div class="l">ព្រឹក ' + dayDutyCount + ' | យប់ ' + nightDutyCount + '<br>' + hoursBreakdown(h24Count, h12DayCount, h12NightCount) + '<br><b>ម៉ោងធ្វើការសរុប ' + (h24Count * 24 + (h12DayCount + h12NightCount) * 12) + 'ម៉ោង នៃ ' + (nDays * 24) + 'ម៉ោង (' + Math.round((h24Count * 24 + (h12DayCount + h12NightCount) * 12) * 100 / (nDays * 24)) + '%)</b><br><b style="color:#0f8f8f;">ទំនេរ៖</b> ' + hoursBreakdown(nDays - myDutyDayCount, h12NightCount, h12DayCount) +
+      '<br><b style="color:#1d6fd1;">✅ ធ្វើរួច ' + doneDays + ' ថ្ងៃ នៃ ' + myDutyDayCount + 'វេន · ព្រឹក ' + doneDay + ' | យប់ ' + doneNight + '<br>ម៉ោងធ្វើរួច ' + doneHours + ' នៃ ' + (h24Count * 24 + (h12DayCount + h12NightCount) * 12) + 'ម៉ោង</b>' + '</div></div>' +
+    payByClinicBox(dutyClinicCounts) + allClinicsTotalLine(doneUsd, todayStr);
 
   var banner = document.getElementById('clashBanner');
   if (allClashDays.length) {
