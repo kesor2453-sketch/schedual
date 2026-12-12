@@ -4367,13 +4367,13 @@ function renderScanSPV() {
     hint = '<div style="background:#fff7e6;border-radius:10px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">រកមិនឃើញម៉ោងស្កេនឈ្មោះ «' + escapeHtml(docName(doc)) + '» ក្នុង scan-in-out ខែនេះ។ ' +
       (Object.keys(seen).length ? 'ឈ្មោះដែលមាន៖ ' + escapeHtml(Object.keys(seen).join(', ')) + ' — ត្រូវដាក់ឈ្មោះក្នុងបញ្ជីគ្រូពេទ្យឲ្យដូចគ្នា។' : 'ខែនេះមិនទាន់មានស្កេនសោះ។') + '</div>';
   }
-  wrap.innerHTML = hint + '<table class="ts"><thead><tr><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោងចូល</th><th>ម៉ោងចេញ</th><th>ចំនួនម៉ោង</th><th>ផ្សេងៗ</th></tr></thead><tbody>' +
+  wrap.innerHTML = hint + '<table class="ts"><thead><tr><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោងចូល</th><th>ម៉ោងចេញ</th><th>ចំនួនម៉ោង</th></tr></thead><tbody>' +
     rows.map(function (r) {
       return '<tr class="' + (r.wd === 0 || r.wd === 6 ? 'we' : '') + '"' + (scYmd(r.d0) === today ? ' style="outline:2px solid #2563eb"' : '') + '><td class="d"><b>' + scPp(r.d0).getUTCDate() + '/' + STATE.month + '</b>' + SC_DSHORT[r.wd] + '</td>' +
         '<td><span class="tk ' + (r.am ? 'on' : '') + '">' + (r.am ? '✓' : '') + '</span></td><td><span class="tk ' + (r.pm ? 'on' : '') + '">' + (r.pm ? '✓' : '') + '</span></td>' +
-        '<td>' + lines(r, cellIn) + '</td><td>' + lines(r, cellOut) + '</td><td class="hr">' + lines(r, function (v) { return v.outTs ? scHhmm((v.outTs - v.inTs) / 36e5) : ''; }) + '</td><td style="font-size:11px">' + lines(r, scNote) + '</td></tr>';
+        '<td>' + lines(r, cellIn) + '</td><td>' + lines(r, cellOut) + '</td><td class="hr">' + lines(r, function (v) { return v.outTs ? scHhmm((v.outTs - v.inTs) / 36e5) : ''; }) + '</td></tr>';
     }).join('') +
-    '</tbody><tfoot><tr><td>សរុប</td><td style="text-align:center">' + mor + '</td><td style="text-align:center">' + nig + '</td><td colspan="2">' + cnt + ' ដង</td><td>' + scHhmm(tot) + '</td><td></td></tr></tfoot></table>';
+    '</tbody><tfoot><tr><td>សរុប</td><td style="text-align:center">' + mor + '</td><td style="text-align:center">' + nig + '</td><td colspan="2">' + cnt + ' ដង</td><td>' + scHhmm(tot) + '</td></tr></tfoot></table>';
 }
 
 function attPage(doc, clinic) {
