@@ -673,6 +673,7 @@
       <div class="tab active" data-panel="panel-schedule"><span class="tab-ic">📅</span><span>កាលវិភាគ</span></div>
       <div class="tab" data-panel="panel-doctors"><span class="tab-ic">👩‍⚕️</span><span>គ្រូពេទ្យ</span></div>
       <div class="tab" data-panel="panel-income"><span class="tab-ic">📈</span><span>ចំណូល</span></div>
+      <div class="tab" data-panel="panel-duty"><span class="tab-ic">⏱</span><span>ថ្ងៃយាម</span></div>
       <div class="tab" data-panel="panel-history"><span class="tab-ic">🏥</span><span>លុយធ្វើការគ្លីនិកសរុប</span></div>
     </div>
   </header>
@@ -841,6 +842,19 @@
   </div>
 
   <!-- CLINIC TOTAL (per-clinic month ledger, was History) -->
+  <div class="panel" id="panel-duty">
+    <div class="card">
+      <div style="font-weight:700;font-size:15px;margin-bottom:4px;">ថ្ងៃយាម — គ្រូពេទ្យទាំងអស់</div>
+      <div style="font-size:11.5px;color:var(--sub);margin-bottom:12px;">«បានធ្វើ» = ដល់ថ្ងៃនេះ · «នៅសល់» = ក្រោយថ្ងៃនេះក្នុងខែ · ១២ម៉ោងក្នុងមួយវេន ហើយថ្ងៃដែលធ្វើទាំងព្រឹកទាំងយប់ = ២៤ម៉ោង</div>
+      <div class="month-nav"><div class="left">
+        <button class="nav-btn" id="prevMonthDuty">‹</button>
+        <div class="month-label" id="monthLabelDuty">—</div>
+        <button class="nav-btn" id="nextMonthDuty">›</button>
+      </div></div>
+      <div style="overflow-x:auto;" id="dutyAllWrap"></div>
+    </div>
+  </div>
+
   <div class="panel" id="panel-history">
     <div class="card">
       <div style="font-weight:700;font-size:15px;margin-bottom:4px;">លុយធ្វើការគ្លីនិកសរុប</div>
@@ -1426,6 +1440,7 @@ function bindTabs() {
       document.getElementById(t.dataset.panel).classList.add('active');
       if (t.dataset.panel === 'panel-payroll') loadPayroll();
       if (t.dataset.panel === 'panel-history') renderClinicLedger();
+      if (t.dataset.panel === 'panel-duty') renderDutyAll();
       if (t.dataset.panel === 'panel-doctors') renderDoctors();
       if (t.dataset.panel === 'panel-doctors') loadPayroll();
       if (t.dataset.panel === 'panel-income') renderIncome();
@@ -1466,6 +1481,8 @@ function bindMonthNav() {
     refreshAllMonthViews();
   });
 
+  document.getElementById('prevMonthDuty').addEventListener('click', function () { shiftMonth(-1); });
+  document.getElementById('nextMonthDuty').addEventListener('click', function () { shiftMonth(1); });
   document.getElementById('prevMonthHistory').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('nextMonthHistory').addEventListener('click', function () { shiftMonth(1); });
   document.getElementById('monthPickerHistory').addEventListener('change', function (e) {
@@ -1523,6 +1540,7 @@ function refreshAllMonthViews() {
   loadPayroll();
   renderIncome();
   if (document.getElementById('panel-history').classList.contains('active')) renderClinicLedger();
+  if (document.getElementById('panel-duty').classList.contains('active')) renderDutyAll();
 }
 
 function shiftMonth(delta) {
@@ -4004,6 +4022,50 @@ function ppDate(ms) { var t = new Date(ms + PP_OFF); return t.getUTCFullYear() +
 function ppHM(ms) { var t = new Date(ms + PP_OFF); return pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes()); }
 function ppMs(dateStr, hm) { var a = dateStr.split('-'), b = hm.split(':'); return Date.UTC(+a[0], +a[1] - 1, +a[2], +b[0], +b[1]) - PP_OFF; }
 function hoursText(mins) { return Math.floor(mins / 60) + 'h' + pad2(mins % 60); }
+// ---- duty summary of EVERY doctor for the shown month: done (≤ today) and remaining (> today): days, morning, night, hours
+function renderDutyAll() {
+  var y = STATE.year, m = STATE.month, ym = monthKey(y, m), n = daysInMonth(y, m), wrap = document.getElementById('dutyAllWrap');
+  if (!wrap) return;
+  document.getElementById('monthLabelDuty').textContent = monthLabelKm(y, m);
+  var t0 = new Date(), today = t0.getFullYear() + '-' + pad2(t0.getMonth() + 1) + '-' + pad2(t0.getDate());
+  var docs = activeDoctorList(), idx = {};
+  function z() { return { days: 0, day: 0, night: 0, hours: 0 }; }
+  var rowsOut = docs.map(function (d, i) {
+    [d.NameSPV, d.NameHMV].filter(Boolean).forEach(function (nm) { idx[String(nm).toLowerCase()] = i; });
+    return { d: d, done: z(), left: z() };
+  });
+  for (var day = 1; day <= n; day++) {
+    var ds = ym + '-' + pad2(day), row = rowForDate(ds);
+    if (!row) continue;
+    var per = {};
+    STATE.slotColumns.forEach(function (c) {
+      if (!columnActiveInMonth(c, ym) || !row[c.field]) return;
+      cellSegments(row[c.field]).forEach(function (sg) {
+        var i = idx[String(baseDoctorName(sg)).toLowerCase()];
+        if (i === undefined) return;
+        (per[i] = per[i] || { d: 0, n: 0 })[c.period === 'NIGHT' ? 'n' : 'd'] = 1;
+      });
+    });
+    Object.keys(per).forEach(function (i) {
+      var b = ds <= today ? rowsOut[i].done : rowsOut[i].left, p = per[i];
+      b.days++; b.day += p.d; b.night += p.n; b.hours += (p.d && p.n) ? 24 : 12;
+    });
+  }
+  function cells(b, col) {
+    return '<td style="text-align:center;color:' + col + ';font-weight:700;">' + b.hours + 'ម៉ោង</td><td style="text-align:center;">' + b.days + '</td><td style="text-align:center;">' + b.day + '</td><td style="text-align:center;">' + b.night + '</td>'; var _old = '<td>' + b.hours + 'ម៉ោង</td><td>' + b.days + '</td><td>' + b.day + '</td><td>' + b.night + '</td>';
+  }
+  var tot = { done: z(), left: z() };
+  rowsOut.forEach(function (r) { ['done', 'left'].forEach(function (k) { for (var f in r[k]) tot[k][f] += r[k][f]; }); });
+  var h = '<table class="sched" style="min-width:560px;"><thead>' +
+    '<tr><th rowspan="2" style="text-align:left;">គ្រូពេទ្យ</th><th colspan="4" style="color:#1d6fd1;">✅ បានធ្វើ</th><th colspan="4" style="color:#a66a00;">⏳ នៅសល់</th></tr>' +
+    '<tr><th>ម៉ោង</th><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោង</th><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th></tr></thead><tbody>' +
+    rowsOut.filter(function (r) { return r.done.days || r.left.days; }).map(function (r) {
+      return '<tr' + (r.d.isLinda ? ' class="my-duty"' : '') + '><td style="text-align:left;font-weight:700;">' + escapeHtml(docName(r.d)) + '</td>' + cells(r.done, '#1d6fd1') + cells(r.left, '#a66a00') + '</tr>';
+    }).join('') +
+    '</tbody><tfoot><tr style="font-weight:800;background:#f3f6fb;"><td style="text-align:left;">សរុប</td>' + cells(tot.done, '#1d6fd1') + cells(tot.left, '#a66a00') + '</tr></tfoot></table>';
+  wrap.innerHTML = (tot.done.days || tot.left.days) ? h : '<div style="color:var(--sub);padding:14px;text-align:center;">គ្មានទិន្នន័យថ្ងៃយាមក្នុងខែនេះ</div>';
+}
+
 function docName(d) { return d.NameSPV || d.NameHMV || d.ID; }
 
 function watchAtt(y, m) {
