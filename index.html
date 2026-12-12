@@ -352,6 +352,19 @@
     background:rgba(244,246,249,.88);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);
     border-bottom:1px solid rgba(20,25,40,.06);}
   header.top h1{font-size:20px;letter-spacing:.1px;}
+  :root{--hdrH:64px;}
+  .tool-bar{position:sticky;top:var(--hdrH);z-index:25;background:rgba(244,246,249,.95);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:8px 0 !important;margin:0 0 10px !important;border-bottom:1px solid rgba(20,25,40,.06);}
+  .sticky-stats{position:sticky;top:var(--hdrH);z-index:24;background:rgba(244,246,249,.96);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:6px 0;margin:0 0 10px;}
+  .sticky-stats .stat-row{margin:0 !important;}
+  .tool-bar{flex-wrap:nowrap !important;overflow-x:auto;scrollbar-width:none;gap:6px !important;}
+  .tool-bar::-webkit-scrollbar{display:none;}
+  .tool-bar .today-btn{flex:none;white-space:nowrap;padding:6px 10px;font-size:12.5px;}
+  .sticky-stats .inc-tiles{grid-template-columns:repeat(4,1fr);gap:6px;margin:0;}
+  .sticky-stats .inc-tile{padding:6px 8px;border-radius:11px;box-shadow:0 2px 6px rgba(20,30,60,.14);}
+  .sticky-stats .inc-tile:after,.sticky-stats .inc-tile .ic{display:none;}
+  .sticky-stats .inc-tile .n{font-size:15px;}
+  .sticky-stats .inc-tile .l{font-size:10px;margin-top:1px;line-height:1.2;}
+  .tabs .tab.dragging{opacity:.85;transform:scale(1.08);box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:5;position:relative;}
 
   .tabs{gap:4px;padding:5px;border-radius:14px;max-width:100%;overflow-x:auto;scrollbar-width:none;
     border:1px solid var(--line);}
@@ -829,7 +842,9 @@
           <select class="today-btn" id="monthPickerIncome" ></select>
         </div>
       </div>
-      <div class="stat-row" id="incomeStats"></div>
+    </div>
+    <div class="sticky-stats"><div class="stat-row" id="incomeStats"></div></div>
+    <div class="card">
       <div class="pay-grid" id="incomeSummaryWrap"></div>
     </div>
 
@@ -5040,6 +5055,40 @@ function showError(err) {
   console.error(err);
   showToast('កំហុស៖ ' + (err && err.message ? err.message : String(err)));
 }
+
+// keep sticky bars below the sticky header; long-press a tab and drag to reorder (saved in this browser)
+(function () {
+  function setH() { var h = document.querySelector('header.top'); if (h) document.documentElement.style.setProperty('--hdrH', (h.getBoundingClientRect().height - 18 > 0 ? Math.round(h.getBoundingClientRect().height - 1) : 64) + 'px'); }
+  setH(); window.addEventListener('resize', setH); setTimeout(setH, 400); setTimeout(setH, 1500);
+  var box = document.querySelector('.tabs'); if (!box) return;
+  try {
+    var saved = JSON.parse(localStorage.getItem('tabOrder') || '[]');
+    saved.forEach(function (id) { var t = box.querySelector('.tab[data-panel="' + id + '"]'); if (t) box.appendChild(t); });
+  } catch (e) {}
+  var drag = null, timer = null, suppress = false, sx = 0, sy = 0;
+  function save() { try { localStorage.setItem('tabOrder', JSON.stringify([].map.call(box.querySelectorAll('.tab'), function (t) { return t.dataset.panel; }))); } catch (e) {} }
+  box.addEventListener('click', function (e) { if (suppress) { e.stopPropagation(); e.preventDefault(); suppress = false; } }, true);
+  box.addEventListener('pointerdown', function (e) {
+    var t = e.target.closest('.tab'); if (!t) return;
+    sx = e.clientX; sy = e.clientY; clearTimeout(timer);
+    timer = setTimeout(function () { drag = t; t.classList.add('dragging'); try { t.setPointerCapture(e.pointerId); } catch (er) {} if (navigator.vibrate) navigator.vibrate(15); }, 380);
+  });
+  box.addEventListener('pointermove', function (e) {
+    if (!drag) { if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) clearTimeout(timer); return; }
+    e.preventDefault();
+    drag.style.visibility = 'hidden';
+    var over = document.elementFromPoint(e.clientX, e.clientY); drag.style.visibility = '';
+    var t = over && over.closest ? over.closest('.tab') : null;
+    if (t && t !== drag && t.parentNode === box) {
+      var r = t.getBoundingClientRect(), after = e.clientX > r.left + r.width / 2;
+      box.insertBefore(drag, after ? t.nextSibling : t);
+    }
+  });
+  function end() { clearTimeout(timer); if (drag) { drag.classList.remove('dragging'); drag = null; suppress = true; setTimeout(function () { suppress = false; }, 350); save(); } }
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  box.addEventListener('touchmove', function (e) { if (drag) e.preventDefault(); }, { passive: false });
+  box.addEventListener('contextmenu', function (e) { if (drag || timer) e.preventDefault(); });
+})();
 </script>
 </body>
 </html>
