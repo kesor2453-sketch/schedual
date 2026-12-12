@@ -4065,6 +4065,15 @@ function loadRx(force) {
     try { if (document.getElementById('panel-duty').classList.contains('active')) renderDutyAll(); } catch (e) {}
   });
 }
+// same person spelled slightly differently (e.g. DALINE vs DALIN): treat names within 1 letter as the same person
+function rxNear(a, b) {
+  if (a === b) return true;
+  if (a.length < 8 || b.length < 8 || Math.abs(a.length - b.length) > 1) return false;
+  var i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  var l = a.length > b.length ? a : b, sh = a.length > b.length ? b : a;
+  return l.slice(i + 1) === sh.slice(i);
+}
 function rxMonthCounts(ym) {
   var c = {};
   (RX.rows || []).forEach(function (r) { if (String(r.date).slice(0, 7) === ym) { var k = rxKey(r.doctor); c[k] = (c[k] || 0) + 1; } });
@@ -4078,7 +4087,7 @@ function renderDutyAll() {
   var t0 = new Date(), today = t0.getFullYear() + '-' + pad2(t0.getMonth() + 1) + '-' + pad2(t0.getDate());
   loadRx();
   var rxc = RX.rows ? rxMonthCounts(ym) : null;
-  function rxOf(d) { if (!rxc) return null; var t = 0, seen = {}; [d.NameSPV, d.NameHMV, docName(d)].filter(Boolean).forEach(function (nm) { var k = rxKey(nm); if (k && !seen[k]) { seen[k] = 1; t += rxc[k] || 0; } }); return t; }
+  function rxOf(d) { if (!rxc) return null; var t = 0, used = {}, mine = [d.NameSPV, d.NameHMV, docName(d)].filter(Boolean).map(rxKey).filter(Boolean); Object.keys(rxc).forEach(function (rk) { if (!used[rk] && mine.some(function (k) { return rxNear(k, rk); })) { used[rk] = 1; t += rxc[rk]; } }); return t; }
   function rxCell(v) { return '<td style="text-align:center;color:#7c3aed;font-weight:800;">' + (v === null ? (RX.err ? '⚠️' : '…') : v) + '</td>'; }
   var docs = activeDoctorList(), idx = {};
   docs.forEach(function (d, i) { [d.NameSPV, d.NameHMV].filter(Boolean).forEach(function (nm) { idx[String(nm).toLowerCase()] = i; }); });
