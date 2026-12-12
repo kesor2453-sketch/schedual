@@ -100,12 +100,16 @@
   @keyframes badgeBlink{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(1.12);}}
   .cell-slot.not-me{background:transparent !important;color:transparent !important;border-color:transparent !important;box-shadow:none !important;}
   .cell-slot.not-me *{visibility:hidden !important;}
-  table.scanv{width:100%;border-collapse:collapse;font-size:12.5px;}
-  table.scanv th,table.scanv td{border:1px solid #d5dbe6;padding:5px 3px;text-align:center;}
-  table.scanv th{background:#eaf1fb;color:#1d6fd1;}
-  table.scanv td.l{text-align:left;font-weight:700;white-space:nowrap;font-size:12px;}
-  table.scanv tr.we td{color:#c00;background:#fdecec;}
-  table.scanv tr.tot td{font-weight:800;background:#f3f6fb;}
+  #scanWrap table.ts{width:100%;border-collapse:collapse;font-size:12.5px;}
+  #scanWrap .ts th{background:#eef2f7;font-weight:600;text-align:center;border:1px solid #d6dde8;padding:7px 4px;color:#334155}
+  #scanWrap .ts td{border:1px solid #e2e8f0;padding:5px 6px;vertical-align:middle;text-align:center}
+  #scanWrap .ts td.d{white-space:nowrap;text-align:left}#scanWrap .ts td.d b{margin-right:4px}
+  #scanWrap .ts tr.we td{background:#fde4e4}#scanWrap .ts tr.we td.d{background:#f07a7a;color:#fff}
+  #scanWrap .ts .tk{display:block;height:26px;border-radius:7px;border:1px dashed #cbd5e1;text-align:center;line-height:26px;font-weight:700;min-width:36px}
+  #scanWrap .ts .tk.on{background:#8bc34a;border:0;color:#1b3a07}
+  #scanWrap .ts .tin,#scanWrap .ts .tout{color:#1565c0;font-weight:700}#scanWrap .ts .tin.late{color:#e53935}
+  #scanWrap .ts tr.we .hr{color:#e53935}
+  #scanWrap .ts tfoot td{font-weight:800;background:#f3f6fb}
   .free12{display:table;margin-top:2px;font-size:10.5px;font-weight:700;padding:0 6px;border-radius:10px;white-space:nowrap;}
   .free12.fr-d{background:#fff3d6;color:#a66a00;}
   .free12.fr-n{background:#e9ebff;color:#3b46b8;}
@@ -852,7 +856,7 @@
   <div class="panel" id="panel-scan">
     <div class="card">
       <div style="font-weight:700;font-size:15px;margin-bottom:4px;">🕘 ម៉ោងស្កេនចេញចូល — <span id="scanDocName">—</span> · SPV</div>
-      <div style="font-size:11.5px;color:var(--sub);margin-bottom:12px;">ទាញអូតូផ្ទាល់ពីកម្មវិធី scan-in-out · បង្ហាញតែថ្ងៃដែលមានវេន SPV (ឬមានស្កេន)</div>
+      <div style="font-size:11.5px;color:var(--sub);margin-bottom:12px;">តារាងវត្តមាន ទាញអូតូផ្ទាល់ពីកម្មវិធី scan-in-out (ទម្រង់ដូច «តារាងរបស់ខ្ញុំ»)</div>
       <div class="month-nav"><div class="left">
         <button class="nav-btn" id="prevMonthScan">‹</button>
         <div class="month-label" id="monthLabelScan">—</div>
@@ -4293,12 +4297,36 @@ function watchScan(y, m) {
   scanSubs[ym] = true;
   try {
     if (!scanDb) scanDb = initializeFirestore(initializeApp(SCAN_CFG, 'scanInOut'), {});
-    var nx = new Date(y, m, 1), lo = ppMs(ym + '-01', '00:00') - 86400000, hi = ppMs(nx.getFullYear() + '-' + pad2(nx.getMonth() + 1) + '-01', '00:00');
+    var nx = new Date(y, m, 1), lo = ppMs(ym + '-01', '00:00') - 7 * 86400000, hi = ppMs(nx.getFullYear() + '-' + pad2(nx.getMonth() + 1) + '-01', '00:00');
     onSnapshot(query(collection(scanDb, 'shifts'), where('inTs', '>=', lo), where('inTs', '<', hi)), function (snap) {
       SCAN[ym] = snap.docs.map(function (q) { return q.data(); }); scanErr = '';
       try { if (document.getElementById('panel-scan').classList.contains('active')) renderScanSPV(); } catch (e) {}
     }, function (err) { scanErr = (err && err.message) || 'error'; scanSubs[ym] = false; try { renderScanSPV(); } catch (e) {} });
   } catch (e) { scanErr = String(e && e.message || e); scanSubs[ym] = false; }
+}
+// ---- port of the scan-in-out app's own monthly sheet ("📄 តារាងរបស់ខ្ញុំ"): same split at 07:00, ✓ morning/night, notes
+var SC_LEAVE_MIN = 30, SC_SPLIT_AT = 7 * 60, SC_SPLIT_MIN_H = 2, SC_DSHORT = ['អាទិត្យ', 'ចន្ទ', 'អង្គារ', 'ពុធ', 'ព្រហស្បតិ៍', 'សុក្រ', 'សៅរ៍'];
+function scPp(ts) { return new Date(ts + PP_OFF); }
+function scHm(ts) { var d = scPp(ts); return pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()); }
+function scYmd(ts) { var d = scPp(ts); return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()); }
+function scHhmm(h) { var mn = Math.max(0, Math.round(Number(h) * 60)); return pad2(Math.floor(mn / 60)) + 'h' + pad2(mn % 60); }
+function scLeftDue(v) { return !v.outTs && !v.forgot && v.leftAt && Date.now() - v.leftAt >= SC_LEAVE_MIN * 60000; }
+function scEff(v) { if (!scLeftDue(v)) return v; return Object.assign({}, v, { outTs: v.leftAt, hours: ((v.leftAt - v.inTs) / 36e5).toFixed(2), autoOut: true }); }
+function scEnd(v) { return v.outTs || (v.forgot ? v.inTs : (scLeftDue(v) ? v.leftAt : Date.now())); }
+function scOverlapH(v, a, b) { return Math.max(0, Math.min(scEnd(v), b) - Math.max(v.inTs, a)) / 36e5; }
+function scNote(v) { return [v.autoOut ? '🚶 ចេញពីទីតាំង (អូតូ)' : '', !v.outTs && v.leftAt && !scLeftDue(v) ? '🚶 ចេញពីទីតាំង ' + scHm(v.leftAt) : '', v.offsite ? 'ចេញពេលដាច់ WiFi' : '', v.forgot ? '⚠️ ភ្លេចស្កេនចេញ' : '', v.edited ? '✏️ កែដោយ Admin' : ''].filter(Boolean).join(' · '); }
+function scSegments(v) {
+  var end = v.outTs || (v.forgot ? v.inTs : Date.now()), segs = [], start = v.inTs, d = scPp(start);
+  var B = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 7 * 36e5 + SC_SPLIT_AT * 60000;
+  while (B <= start) B += 864e5;
+  for (; B < end; B += 864e5) {
+    if (B - start >= SC_SPLIT_MIN_H * 36e5 && end - B >= SC_SPLIT_MIN_H * 36e5) {
+      segs.push(Object.assign({}, v, { inTs: start, outTs: B, autoIn: start !== v.inTs, autoOut: true, forgot: false, offsite: false }));
+      start = B;
+    }
+  }
+  segs.push(Object.assign({}, v, { inTs: start, autoIn: start !== v.inTs, autoOut: false }));
+  return segs;
 }
 function renderScanSPV() {
   var wrap = document.getElementById('scanWrap'); if (!wrap) return;
@@ -4310,32 +4338,42 @@ function renderScanSPV() {
   var ym = STATE.year + '-' + pad2(STATE.month), all = SCAN[ym];
   if (!all) { wrap.innerHTML = '<div style="color:var(--sub);padding:14px;text-align:center;">' + (scanErr ? '⚠️ ទាញពី scan-in-out មិនបាន៖ ' + escapeHtml(scanErr) : 'កំពុងទាញពី scan-in-out…') + '</div>'; return; }
   function norm(x) { return String(x || '').toLowerCase().replace(/^(dr\.?|វេជ្ជ\.?|វេជ្ជបណ្ឌិត)\s*/i, '').replace(/\s+/g, ' ').trim(); }
-  var names = [doc.NameSPV, doc.NameHMV, docName(doc), 'Dr.Ben Linda', 'Ben Linda'].filter(Boolean).map(norm);
-  var live = all.filter(function (r) { return !r.deleted && r.inTs; });
-  var mine = live.filter(function (r) { var n = norm(r.name); return names.some(function (x) { return x && (n === x || n.indexOf(x) !== -1 || x.indexOf(n) !== -1 && n.length > 2); }); });
-  var byDay = {};
-  mine.sort(function (a, b) { return a.inTs - b.inTs; }).forEach(function (r) { var D = ppDate(r.inTs); if (D.slice(0, 7) === ym) (byDay[D] = byDay[D] || []).push(r); });
-  var nd = daysInMonth(STATE.year, STATE.month), totMin = 0, days = 0, rows = '';
-  for (var d = 1; d <= nd; d++) {
-    var ds = ym + '-' + pad2(d), tags = attShiftTags(doc, ds, 'SPV'), arr = byDay[ds] || [];
-    if (!tags.length && !arr.length) continue;
-    var mins = arr.map(function (r) { return r.outTs && r.outTs > r.inTs ? Math.round((r.outTs - r.inTs) / 60000) : 0; }), dayMin = mins.reduce(function (a, b) { return a + b; }, 0);
-    if (dayMin) { totMin += dayMin; days++; }
-    var dow = new Date(STATE.year, STATE.month - 1, d).getDay(), mk = function (night) { return tags.some(function (t) { return t.night === night; }) ? '✓' : ''; };
-    rows += '<tr' + (dow === 0 || dow === 6 ? ' class="we"' : '') + '><td class="l">' + d + '/' + pad2(STATE.month) + ' ' + DOW_KM[DOW_NAMES_EN[dow]] + '</td><td>' + mk(false) + '</td><td>' + mk(true) + '</td>' +
-      '<td>' + (arr.map(function (r) { return ppHM(r.inTs); }).join('<br>') || '<span style="color:#aaa">—</span>') + '</td>' +
-      '<td>' + (arr.map(function (r) { return r.outTs ? (ppDate(r.outTs) !== ds ? ppDate(r.outTs).slice(8) + '/' + ppDate(r.outTs).slice(5, 7) + ' ' : '') + ppHM(r.outTs) : '<span style="color:#d97706">កំពុងធ្វើ</span>'; }).join('<br>') || '<span style="color:#aaa">—</span>') + '</td>' +
-      '<td>' + (mins.map(function (x) { return x ? hoursText(x) : '&nbsp;'; }).join('<br>') + (arr.length > 1 && dayMin ? '<br><b>សរុប ' + hoursText(dayMin) + '</b>' : '')) + '</td></tr>';
+  var names = [doc.NameSPV, doc.NameHMV, docName(doc), 'Ben Linda'].filter(Boolean).map(norm);
+  var live = all.map(scEff).filter(function (r) { return !r.deleted && r.inTs; });
+  var list = live.filter(function (r) { var n = norm(r.name); return names.some(function (x) { return x && (n === x || n.indexOf(x) !== -1 || (x.indexOf(n) !== -1 && n.length > 2)); }); });
+  var nd = daysInMonth(STATE.year, STATE.month), m0 = ppMs(ym + '-01', '00:00'), m1 = m0 + nd * 864e5;
+  list = list.filter(function (v) { return v.inTs < m1 && scEnd(v) >= m0 - 864e5; }).sort(function (a, b) { return a.inTs - b.inTs; });
+  var segs = []; list.forEach(function (v) { segs = segs.concat(scSegments(v)); });
+  var rows = [], tot = 0, cnt = 0, mor = 0, nig = 0;
+  for (var i = 0; i < nd; i++) {
+    var d0 = m0 + i * 864e5, wd = scPp(d0).getUTCDay();
+    var am = list.some(function (v) { return scOverlapH(v, d0 + 7 * 36e5, d0 + 19 * 36e5) >= 2; }), pm = list.some(function (v) { return scOverlapH(v, d0 + 19 * 36e5, d0 + 31 * 36e5) >= 2; });
+    var ins = segs.filter(function (v) { return v.inTs >= d0 && v.inTs < d0 + 864e5; });
+    var h = ins.reduce(function (t, v) { return t + (v.outTs ? (v.outTs - v.inTs) / 36e5 : 0); }, 0);
+    cnt += ins.filter(function (v) { return !v.autoIn; }).length; tot += h; if (am) mor++; if (pm) nig++;
+    rows.push({ d0: d0, wd: wd, am: am, pm: pm, ins: ins });
+  }
+  var LATE = 7 * 60, today = scYmd(Date.now());
+  function lines(r, f) { return r.ins.map(f).join('<br>'); }
+  function cellIn(v) { if (v.autoIn) return '<span class="tin">' + scHm(v.inTs) + '</span>'; var dd = scPp(v.inTs), late = (dd.getUTCHours() * 60 + dd.getUTCMinutes()) > LATE; return '<span class="tin' + (late ? ' late' : '') + '">' + scHm(v.inTs) + '</span>'; }
+  function cellOut(v) {
+    if (v.autoOut) return '<span class="tout">' + scHm(v.outTs) + '</span>';
+    if (v.outTs) return '<span class="tout">' + scHm(v.outTs) + '</span>' + (scYmd(v.outTs) !== scYmd(v.inTs) ? ' <span style="font-size:11px;color:#8a94a6">' + pad2(scPp(v.outTs).getUTCDate()) + '/' + pad2(scPp(v.outTs).getUTCMonth() + 1) + '</span>' : '');
+    return v.forgot ? '⚠️' : '<span style="color:#8a94a6">កំពុងធ្វើ</span>';
   }
   var hint = '';
-  if (!mine.length) {
+  if (!list.length) {
     var seen = {}; live.forEach(function (r) { if (r.name) seen[r.name] = 1; });
     hint = '<div style="background:#fff7e6;border-radius:10px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">រកមិនឃើញម៉ោងស្កេនឈ្មោះ «' + escapeHtml(docName(doc)) + '» ក្នុង scan-in-out ខែនេះ។ ' +
       (Object.keys(seen).length ? 'ឈ្មោះដែលមាន៖ ' + escapeHtml(Object.keys(seen).join(', ')) + ' — ត្រូវដាក់ឈ្មោះក្នុងបញ្ជីគ្រូពេទ្យឲ្យដូចគ្នា។' : 'ខែនេះមិនទាន់មានស្កេនសោះ។') + '</div>';
   }
-  wrap.innerHTML = hint + (rows ? '<table class="scanv"><thead><tr><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោងចូល</th><th>ម៉ោងចេញ</th><th>ចំនួនម៉ោង</th></tr></thead><tbody>' + rows +
-    '<tr class="tot"><td colspan="5" class="l">សរុប ' + days + ' ថ្ងៃដែលស្កេនគ្រប់</td><td>' + (totMin ? hoursText(totMin) : '') + '</td></tr></tbody></table>'
-    : '<div style="color:var(--sub);padding:14px;text-align:center;">គ្មានវេន SPV ឬម៉ោងស្កេនក្នុងខែនេះ</div>');
+  wrap.innerHTML = hint + '<table class="ts"><thead><tr><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោងចូល</th><th>ម៉ោងចេញ</th><th>ចំនួនម៉ោង</th><th>ផ្សេងៗ</th></tr></thead><tbody>' +
+    rows.map(function (r) {
+      return '<tr class="' + (r.wd === 0 || r.wd === 6 ? 'we' : '') + '"' + (scYmd(r.d0) === today ? ' style="outline:2px solid #2563eb"' : '') + '><td class="d"><b>' + scPp(r.d0).getUTCDate() + '/' + STATE.month + '</b>' + SC_DSHORT[r.wd] + '</td>' +
+        '<td><span class="tk ' + (r.am ? 'on' : '') + '">' + (r.am ? '✓' : '') + '</span></td><td><span class="tk ' + (r.pm ? 'on' : '') + '">' + (r.pm ? '✓' : '') + '</span></td>' +
+        '<td>' + lines(r, cellIn) + '</td><td>' + lines(r, cellOut) + '</td><td class="hr">' + lines(r, function (v) { return v.outTs ? scHhmm((v.outTs - v.inTs) / 36e5) : ''; }) + '</td><td style="font-size:11px">' + lines(r, scNote) + '</td></tr>';
+    }).join('') +
+    '</tbody><tfoot><tr><td>សរុប</td><td style="text-align:center">' + mor + '</td><td style="text-align:center">' + nig + '</td><td colspan="2">' + cnt + ' ដង</td><td>' + scHhmm(tot) + '</td><td></td></tr></tfoot></table>';
 }
 
 function attPage(doc, clinic) {
