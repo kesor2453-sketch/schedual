@@ -4051,11 +4051,35 @@ function ppHM(ms) { var t = new Date(ms + PP_OFF); return pad2(t.getUTCHours()) 
 function ppMs(dateStr, hm) { var a = dateStr.split('-'), b = hm.split(':'); return Date.UTC(+a[0], +a[1] - 1, +a[2], +b[0], +b[1]) - PP_OFF; }
 function hoursText(mins) { return Math.floor(mins / 60) + 'h' + pad2(mins % 60); }
 // ---- duty summary of EVERY doctor, one table per clinic (most total hours first, then A→Z): done (≤ today) and remaining (> today): hours, days, morning, night
+// consultation (prescription) totals per doctor, same source & rules as kesor2453-sketch.github.io/Prescriptions-by-doctor
+var RX_API = 'https://script.google.com/macros/s/AKfycbwzlLRNk352Jxd9UTvvktk-7zjtzGxLDPE-nnEpyEeHQgwBzMwU1nTwHVU2bDLbxgHDMA/exec', RX = { rows: null, at: 0, err: '', busy: false };
+function rxKey(n) { return String(n || '').toUpperCase().replace(/^\s*DR\.?\s*/, '').replace(/[^A-Zក-៿]/g, ''); }
+function loadRx(force) {
+  if (RX.busy || (!force && RX.rows && Date.now() - RX.at < 120000)) return;
+  RX.busy = true;
+  fetch(RX_API + '?t=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
+    RX.rows = (j.rows || []).filter(function (r) { return r.date && r.doctor && r.doctor !== 'គ្មានវេជ្ជបញ្ជា'; });
+    RX.at = Date.now(); RX.err = '';
+  }).catch(function (e) { RX.err = String(e && e.message || e); }).then(function () {
+    RX.busy = false;
+    try { if (document.getElementById('panel-duty').classList.contains('active')) renderDutyAll(); } catch (e) {}
+  });
+}
+function rxMonthCounts(ym) {
+  var c = {};
+  (RX.rows || []).forEach(function (r) { if (String(r.date).slice(0, 7) === ym) { var k = rxKey(r.doctor); c[k] = (c[k] || 0) + 1; } });
+  return c;
+}
+
 function renderDutyAll() {
   var y = STATE.year, m = STATE.month, ym = monthKey(y, m), n = daysInMonth(y, m), wrap = document.getElementById('dutyAllWrap');
   if (!wrap) return;
   document.getElementById('monthLabelDuty').textContent = monthLabelKm(y, m);
   var t0 = new Date(), today = t0.getFullYear() + '-' + pad2(t0.getMonth() + 1) + '-' + pad2(t0.getDate());
+  loadRx();
+  var rxc = RX.rows ? rxMonthCounts(ym) : null;
+  function rxOf(d) { if (!rxc) return null; var t = 0, seen = {}; [d.NameSPV, d.NameHMV, docName(d)].filter(Boolean).forEach(function (nm) { var k = rxKey(nm); if (k && !seen[k]) { seen[k] = 1; t += rxc[k] || 0; } }); return t; }
+  function rxCell(v) { return '<td style="text-align:center;color:#7c3aed;font-weight:800;">' + (v === null ? (RX.err ? '⚠️' : '…') : v) + '</td>'; }
   var docs = activeDoctorList(), idx = {};
   docs.forEach(function (d, i) { [d.NameSPV, d.NameHMV].filter(Boolean).forEach(function (nm) { idx[String(nm).toLowerCase()] = i; }); });
   function z() { return { days: 0, day: 0, night: 0, hours: 0 }; }
@@ -4094,16 +4118,17 @@ function renderDutyAll() {
       return hb - ha || a.name.toLowerCase().localeCompare(b.name.toLowerCase());
     });
     if (!list.length) return;
+    var withRx = (c === 'SPV'), rxTot = 0;
     var tot = { done: z(), left: z() };
     list.forEach(function (r) { ['done', 'left'].forEach(function (k) { for (var f in r.rec[k]) tot[k][f] += r.rec[k][f]; }); });
     out += '<div style="font-weight:800;font-size:14px;margin:14px 0 6px;color:var(--brand);">🏥 ' + escapeHtml(c) + '</div>' +
       '<table class="sched" style="min-width:560px;"><thead>' +
-      '<tr><th rowspan="2" style="text-align:left;">គ្រូពេទ្យ</th><th colspan="4" style="color:#1d6fd1;">✅ បានធ្វើ</th><th colspan="4" style="color:#a66a00;">⏳ នៅសល់</th></tr>' +
+      '<tr><th rowspan="2" style="text-align:left;">គ្រូពេទ្យ</th><th colspan="4" style="color:#1d6fd1;">✅ បានធ្វើ</th><th colspan="4" style="color:#a66a00;">⏳ នៅសល់</th>' + (withRx ? '<th rowspan="2" style="color:#7c3aed;">💊 Consult<br>សរុប ' + monthLabelKm(y, m) + '</th>' : '') + '</tr>' +
       '<tr><th>ម៉ោង</th><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោង</th><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th></tr></thead><tbody>' +
       list.map(function (r) {
-        return '<tr' + (r.d.isLinda ? ' class="my-duty"' : '') + '><td style="text-align:left;font-weight:700;">' + escapeHtml(r.name) + '</td>' + cells(r.rec.done, '#1d6fd1') + cells(r.rec.left, '#a66a00') + '</tr>';
+        return '<tr' + (r.d.isLinda ? ' class="my-duty"' : '') + '><td style="text-align:left;font-weight:700;">' + escapeHtml(r.name) + '</td>' + cells(r.rec.done, '#1d6fd1') + cells(r.rec.left, '#a66a00') + (withRx ? (function () { var v = rxOf(r.d); if (v !== null) rxTot += v; return rxCell(v); })() : '') + '</tr>';
       }).join('') +
-      '</tbody><tfoot><tr style="font-weight:800;background:#f3f6fb;"><td style="text-align:left;">សរុប ' + escapeHtml(c) + '</td>' + cells(tot.done, '#1d6fd1') + cells(tot.left, '#a66a00') + '</tr></tfoot></table>';
+      '</tbody><tfoot><tr style="font-weight:800;background:#f3f6fb;"><td style="text-align:left;">សរុប ' + escapeHtml(c) + '</td>' + cells(tot.done, '#1d6fd1') + cells(tot.left, '#a66a00') + (withRx ? rxCell(rxc ? rxTot : null) : '') + '</tr></tfoot></table>' + (withRx ? '<div style="font-size:11px;color:var(--sub);margin-top:4px;">💊 Consult = ចំនួនវេជ្ជបញ្ជាសរុបប្រចាំខែ ពី Prescriptions-by-doctor (រាប់គ្រប់គ្លីនិក តាមឈ្មោះគ្រូពេទ្យ)' + (RX.err ? ' · ⚠️ ទាញមិនបាន៖ ' + escapeHtml(RX.err) : '') + '</div>' : '');
   });
   wrap.innerHTML = out || '<div style="color:var(--sub);padding:14px;text-align:center;">គ្មានទិន្នន័យថ្ងៃយាមក្នុងខែនេះ</div>';
 }
