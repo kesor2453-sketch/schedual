@@ -4022,48 +4022,59 @@ function ppDate(ms) { var t = new Date(ms + PP_OFF); return t.getUTCFullYear() +
 function ppHM(ms) { var t = new Date(ms + PP_OFF); return pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes()); }
 function ppMs(dateStr, hm) { var a = dateStr.split('-'), b = hm.split(':'); return Date.UTC(+a[0], +a[1] - 1, +a[2], +b[0], +b[1]) - PP_OFF; }
 function hoursText(mins) { return Math.floor(mins / 60) + 'h' + pad2(mins % 60); }
-// ---- duty summary of EVERY doctor for the shown month: done (≤ today) and remaining (> today): days, morning, night, hours
+// ---- duty summary of EVERY doctor, one table per clinic (A→Z): done (≤ today) and remaining (> today): hours, days, morning, night
 function renderDutyAll() {
   var y = STATE.year, m = STATE.month, ym = monthKey(y, m), n = daysInMonth(y, m), wrap = document.getElementById('dutyAllWrap');
   if (!wrap) return;
   document.getElementById('monthLabelDuty').textContent = monthLabelKm(y, m);
   var t0 = new Date(), today = t0.getFullYear() + '-' + pad2(t0.getMonth() + 1) + '-' + pad2(t0.getDate());
   var docs = activeDoctorList(), idx = {};
+  docs.forEach(function (d, i) { [d.NameSPV, d.NameHMV].filter(Boolean).forEach(function (nm) { idx[String(nm).toLowerCase()] = i; }); });
   function z() { return { days: 0, day: 0, night: 0, hours: 0 }; }
-  var rowsOut = docs.map(function (d, i) {
-    [d.NameSPV, d.NameHMV].filter(Boolean).forEach(function (nm) { idx[String(nm).toLowerCase()] = i; });
-    return { d: d, done: z(), left: z() };
-  });
+  var clinics = [];
+  STATE.slotColumns.forEach(function (c) { if (clinics.indexOf(c.clinic) === -1 && columnActiveInMonth(c, ym)) clinics.push(c.clinic); });
+  var data = {};   // clinic -> doctor index -> {done,left}
+  clinics.forEach(function (c) { data[c] = {}; });
   for (var day = 1; day <= n; day++) {
     var ds = ym + '-' + pad2(day), row = rowForDate(ds);
     if (!row) continue;
-    var per = {};
+    var per = {};   // clinic|doctor -> {d,n}
     STATE.slotColumns.forEach(function (c) {
       if (!columnActiveInMonth(c, ym) || !row[c.field]) return;
       cellSegments(row[c.field]).forEach(function (sg) {
         var i = idx[String(baseDoctorName(sg)).toLowerCase()];
         if (i === undefined) return;
-        (per[i] = per[i] || { d: 0, n: 0 })[c.period === 'NIGHT' ? 'n' : 'd'] = 1;
+        (per[c.clinic + '|' + i] = per[c.clinic + '|' + i] || { c: c.clinic, i: i, d: 0, n: 0 })[c.period === 'NIGHT' ? 'n' : 'd'] = 1;
       });
     });
-    Object.keys(per).forEach(function (i) {
-      var b = ds <= today ? rowsOut[i].done : rowsOut[i].left, p = per[i];
+    Object.keys(per).forEach(function (k) {
+      var p = per[k], rec = data[p.c][p.i] = data[p.c][p.i] || { done: z(), left: z() }, b = ds <= today ? rec.done : rec.left;
       b.days++; b.day += p.d; b.night += p.n; b.hours += (p.d && p.n) ? 24 : 12;
     });
   }
   function cells(b, col) {
-    return '<td style="text-align:center;color:' + col + ';font-weight:700;">' + b.hours + 'ម៉ោង</td><td style="text-align:center;">' + b.days + '</td><td style="text-align:center;">' + b.day + '</td><td style="text-align:center;">' + b.night + '</td>'; var _old = '<td>' + b.hours + 'ម៉ោង</td><td>' + b.days + '</td><td>' + b.day + '</td><td>' + b.night + '</td>';
+    var st = 'text-align:center;';
+    return '<td style="' + st + 'color:' + col + ';font-weight:700;">' + b.hours + 'ម៉ោង</td><td style="' + st + '">' + b.days + '</td><td style="' + st + '">' + b.day + '</td><td style="' + st + '">' + b.night + '</td>';
   }
-  var tot = { done: z(), left: z() };
-  rowsOut.forEach(function (r) { ['done', 'left'].forEach(function (k) { for (var f in r[k]) tot[k][f] += r[k][f]; }); });
-  var h = '<table class="sched" style="min-width:560px;"><thead>' +
-    '<tr><th rowspan="2" style="text-align:left;">គ្រូពេទ្យ</th><th colspan="4" style="color:#1d6fd1;">✅ បានធ្វើ</th><th colspan="4" style="color:#a66a00;">⏳ នៅសល់</th></tr>' +
-    '<tr><th>ម៉ោង</th><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោង</th><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th></tr></thead><tbody>' +
-    rowsOut.filter(function (r) { return r.done.days || r.left.days; }).map(function (r) {
-      return '<tr' + (r.d.isLinda ? ' class="my-duty"' : '') + '><td style="text-align:left;font-weight:700;">' + escapeHtml(docName(r.d)) + '</td>' + cells(r.done, '#1d6fd1') + cells(r.left, '#a66a00') + '</tr>';
-    }).join('') +
-    '</tbody><tfoot><tr style="font-weight:800;background:#f3f6fb;"><td style="text-align:left;">សរុប</td>' + cells(tot.done, '#1d6fd1') + cells(tot.left, '#a66a00') + '</tr></tfoot></table>';
-  wrap.innerHTML = (tot.done.days || tot.left.days) ? h : '<div style="color:var(--sub);padding:14px;text-align:center;">គ្មានទិន្នន័យថ្ងៃយាមក្នុងខែនេះ</div>';
+  var out = '';
+  clinics.forEach(function (c) {
+    var list = Object.keys(data[c]).map(function (i) {
+      var d = docs[i], nm = (c === 'HMV' ? d.NameHMV : c === 'SPV' ? d.NameSPV : '') || docName(d);
+      return { d: d, name: nm, rec: data[c][i] };
+    }).sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
+    if (!list.length) return;
+    var tot = { done: z(), left: z() };
+    list.forEach(function (r) { ['done', 'left'].forEach(function (k) { for (var f in r.rec[k]) tot[k][f] += r.rec[k][f]; }); });
+    out += '<div style="font-weight:800;font-size:14px;margin:14px 0 6px;color:var(--brand);">🏥 ' + escapeHtml(c) + '</div>' +
+      '<table class="sched" style="min-width:560px;"><thead>' +
+      '<tr><th rowspan="2" style="text-align:left;">គ្រូពេទ្យ</th><th colspan="4" style="color:#1d6fd1;">✅ បានធ្វើ</th><th colspan="4" style="color:#a66a00;">⏳ នៅសល់</th></tr>' +
+      '<tr><th>ម៉ោង</th><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោង</th><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th></tr></thead><tbody>' +
+      list.map(function (r) {
+        return '<tr' + (r.d.isLinda ? ' class="my-duty"' : '') + '><td style="text-align:left;font-weight:700;">' + escapeHtml(r.name) + '</td>' + cells(r.rec.done, '#1d6fd1') + cells(r.rec.left, '#a66a00') + '</tr>';
+      }).join('') +
+      '</tbody><tfoot><tr style="font-weight:800;background:#f3f6fb;"><td style="text-align:left;">សរុប ' + escapeHtml(c) + '</td>' + cells(tot.done, '#1d6fd1') + cells(tot.left, '#a66a00') + '</tr></tfoot></table>';
+  });
+  wrap.innerHTML = out || '<div style="color:var(--sub);padding:14px;text-align:center;">គ្មានទិន្នន័យថ្ងៃយាមក្នុងខែនេះ</div>';
 }
 
 function docName(d) { return d.NameSPV || d.NameHMV || d.ID; }
