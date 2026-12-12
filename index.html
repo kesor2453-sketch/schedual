@@ -1443,7 +1443,7 @@ function bindMonthNav() {
   });
   document.getElementById('prevMonthPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('prevMonthDocPay').addEventListener('click', function () { shiftMonth(-1); });
-  document.getElementById('printSchedBtn').addEventListener('click', function () { printSchedule(); });
+  document.getElementById('printSchedBtn').addEventListener('click', openPrintWho);
   document.getElementById('imgSchedBtn').addEventListener('click', openImageChooser);
   document.getElementById('icsBtn').addEventListener('click', exportMyShiftsIcs);
   document.getElementById('colResetBtn').addEventListener('click', resetColWidths);
@@ -4394,13 +4394,23 @@ function printCalendar(cfg) {
   runPrint('landscape');
 }
 
-function printSchedule(forImg) {
+function printSchedule(forImg, onlyMe) {
   if (forImg !== true) forImg = false;
   var wrap = document.getElementById('scheduleWrap'), tbl = wrap && wrap.querySelector('table.sched');
   if (!tbl) { showToast('មិនមានតារាងសម្រាប់ព្រីនទេ'); return; }
   var doc = lindaDoctor();
   var clone = tbl.cloneNode(true);
   clone.className = 'sched sp';
+  if (onlyMe && doc) {   // keep only the owner's (isLinda) name; every other name is hidden
+    var mineN = [doc.NameSPV, doc.NameHMV].filter(Boolean).map(function (n) { return String(n).toLowerCase(); });
+    clone.querySelectorAll('.cell-slot[data-value]').forEach(function (el) {
+      var v = el.getAttribute('data-value');
+      if (!v) return;
+      var hit = cellSegments(v).some(function (sg) { return mineN.indexOf(String(baseDoctorName(sg)).toLowerCase()) !== -1; });
+      if (hit) return;
+      el.className = 'cell-slot empty'; el.removeAttribute('style'); el.textContent = '';
+    });
+  }
   clone.querySelectorAll('tr.today').forEach(function (tr) { tr.classList.remove('today'); });
   clone.querySelectorAll('input,textarea,select').forEach(function (el) {
     var t = document.createElement('span'); t.textContent = el.value || ''; el.replaceWith(t);
@@ -4483,13 +4493,13 @@ function loadH2C(cb) {
   sc.onerror = function () { showToast('⚠ មិនអាចផ្ទុកឧបករណ៍បង្កើតរូបភាពបានទេ — ពិនិត្យអ៊ីនធឺណិត'); };
   document.head.appendChild(sc);
 }
-function makeScheduleImage(mode) {
+function makeScheduleImage(mode, onlyMe) {
   var ps = document.getElementById('psheet');
   showToast('កំពុងបង្កើតរូបភាព...');
   loadH2C(function () {
-    printSchedule(true);
+    printSchedule(true, !!onlyMe);
     if (!ps.querySelector('table.sp')) return;
-    var ym = STATE.year + '-' + pad2(STATE.month), name = 'schedule-' + ym + '.png';
+    var ym = STATE.year + '-' + pad2(STATE.month), name = 'schedule-' + ym + (onlyMe ? '-me' : '') + '.png';
     function done() { document.body.classList.remove('psp'); ps.innerHTML = ''; ps.style.width = ''; }
     setTimeout(function () {
       window.html2canvas(ps, { scale: 2, backgroundColor: '#ffffff', useCORS: true }).then(function (canvas) {
@@ -4547,12 +4557,29 @@ function exportMyShiftsIcs() {
   showToast('បានបង្កើត ' + (ev.length / 8) + ' ថ្ងៃ — បើកឯកសារដើម្បីបន្ថែមចូល Calendar');
 }
 
+function openPrintWho() {
+  var doc = lindaDoctor(), m = document.getElementById('printModal');
+  m.innerHTML = '<div class="modal-box" style="max-width:380px;"><div class="ce-title" style="background:var(--spv-bg);color:var(--spv);">🖨️ ព្រីនកាលវិភាគ</div>' +
+    '<div class="pm-btns" style="flex-direction:column;gap:8px;margin-top:0;">' +
+    '<button type="button" class="today-btn btn-edit" id="prAll">🖨️ ព្រីនឈ្មោះទាំងអស់</button>' +
+    (doc ? '<button type="button" class="today-btn btn-edit" id="prMe">👩‍⚕️ ព្រីនតែឈ្មោះ ' + escapeHtml(docName(doc)) + ' (លាក់ឈ្មោះផ្សេង)</button>' : '') +
+    '<button type="button" class="today-btn" id="prClose">បិទ</button></div></div>';
+  m.classList.add('show');
+  function close() { m.classList.remove('show'); m.innerHTML = ''; }
+  m.onclick = function (e) { if (e.target === m) close(); };
+  document.getElementById('prClose').onclick = close;
+  document.getElementById('prAll').onclick = function () { close(); printSchedule(); };
+  if (doc) document.getElementById('prMe').onclick = function () { close(); printSchedule(false, true); };
+}
+
 function openImageChooser() {
   var m = document.getElementById('printModal');
   m.innerHTML = '<div class="modal-box" style="max-width:380px;"><div class="ce-title" style="background:var(--spv-bg);color:var(--spv);">🖼 កាលវិភាគជារូបភាព — ' + escapeHtml(monthLabelKm(STATE.year, STATE.month)) + '</div>' +
     '<div class="pm-btns" style="flex-direction:column;gap:8px;margin-top:0;">' +
     '<button type="button" class="today-btn btn-edit" id="imgDl">⬇ ទាញយករូបភាព (PNG)</button>' +
     '<button type="button" class="today-btn btn-edit" id="imgShare">✈ ផ្ញើទៅ Telegram (ជ្រើសក្នុងបញ្ជីចែករំលែក)</button>' +
+    (lindaDoctor() ? '<button type="button" class="today-btn btn-edit" id="imgDlMe">⬇ ទាញយក — តែឈ្មោះ ' + escapeHtml(docName(lindaDoctor())) + '</button>' +
+    '<button type="button" class="today-btn btn-edit" id="imgShareMe">✈ ផ្ញើ Telegram — តែឈ្មោះ ' + escapeHtml(docName(lindaDoctor())) + '</button>' : '') +
     '<button type="button" class="today-btn" id="imgClose">បិទ</button></div></div>';
   m.classList.add('show');
   function close() { m.classList.remove('show'); m.innerHTML = ''; }
@@ -4560,6 +4587,10 @@ function openImageChooser() {
   document.getElementById('imgClose').onclick = close;
   document.getElementById('imgDl').onclick = function () { close(); makeScheduleImage('download'); };
   document.getElementById('imgShare').onclick = function () { close(); makeScheduleImage('share'); };
+  if (lindaDoctor()) {
+    document.getElementById('imgDlMe').onclick = function () { close(); makeScheduleImage('download', true); };
+    document.getElementById('imgShareMe').onclick = function () { close(); makeScheduleImage('share', true); };
+  }
 }
 
 function runPrint(orient) {
