@@ -852,7 +852,7 @@
   <div class="panel" id="panel-scan">
     <div class="card">
       <div style="font-weight:700;font-size:15px;margin-bottom:4px;">🕘 ម៉ោងស្កេនចេញចូល — <span id="scanDocName">—</span> · SPV</div>
-      <div style="font-size:11.5px;color:var(--sub);margin-bottom:12px;">ទាញអូតូពីកម្មវិធី scan-in-out · បង្ហាញតែថ្ងៃដែលមានវេន SPV (ឬមានស្កេន)</div>
+      <div style="font-size:11.5px;color:var(--sub);margin-bottom:12px;">ទាញអូតូផ្ទាល់ពីកម្មវិធី scan-in-out · បង្ហាញតែថ្ងៃដែលមានវេន SPV (ឬមានស្កេន)</div>
       <div class="month-nav"><div class="left">
         <button class="nav-btn" id="prevMonthScan">‹</button>
         <div class="month-label" id="monthLabelScan">—</div>
@@ -4117,7 +4117,6 @@ function watchAtt(y, m) {
       var prevN = (ATT[ym] || []).length, prevLoaded = !!ATT[ym];
       ATT[ym] = snap.docs.map(function (q) { return q.data(); });
       renderAttSheet(true);
-      try { if (document.getElementById('panel-scan').classList.contains('active')) renderScanSPV(); } catch (e) {}
       if (prevLoaded) {
         var fresh = ATT[ym].filter(function (r) { return !r.fix && r.at && Date.now() - r.at < 60000; }).sort(function (a, b) { return b.at - a.at; })[0];
         if (fresh && ATT[ym].length > prevN && fresh.id === attDocId) {
@@ -4285,29 +4284,58 @@ function renderAttSheet(force) {
   }
 }
 
-// scan-in/out times of the owner (isLinda) at SPV, from the scan-in-out app (same data as the attendance sheet)
+// scan-in/out times of the owner (isLinda), read LIVE from the scan-in-out app's own Firebase project (collection "shifts")
+var SCAN_CFG = { apiKey: "AIzaSyBm5LnQ8QIpYrFdHjI2OM_pEYYi0G3JP1k", authDomain: "scan-in-out-7b5e6.firebaseapp.com", projectId: "scan-in-out-7b5e6", appId: "1:1037019244276:web:6667b3b0711b6dfb67e0a1" };
+var scanDb = null, SCAN = {}, scanSubs = {}, scanErr = '';
+function watchScan(y, m) {
+  var ym = y + '-' + pad2(m);
+  if (scanSubs[ym]) return;
+  scanSubs[ym] = true;
+  try {
+    if (!scanDb) scanDb = initializeFirestore(initializeApp(SCAN_CFG, 'scanInOut'), {});
+    var nx = new Date(y, m, 1), lo = ppMs(ym + '-01', '00:00') - 86400000, hi = ppMs(nx.getFullYear() + '-' + pad2(nx.getMonth() + 1) + '-01', '00:00');
+    onSnapshot(query(collection(scanDb, 'shifts'), where('inTs', '>=', lo), where('inTs', '<', hi)), function (snap) {
+      SCAN[ym] = snap.docs.map(function (q) { return q.data(); }); scanErr = '';
+      try { if (document.getElementById('panel-scan').classList.contains('active')) renderScanSPV(); } catch (e) {}
+    }, function (err) { scanErr = (err && err.message) || 'error'; scanSubs[ym] = false; try { renderScanSPV(); } catch (e) {} });
+  } catch (e) { scanErr = String(e && e.message || e); scanSubs[ym] = false; }
+}
 function renderScanSPV() {
   var wrap = document.getElementById('scanWrap'); if (!wrap) return;
   document.getElementById('monthLabelScan').textContent = monthLabelKm(STATE.year, STATE.month);
   var doc = lindaDoctor();
   if (!doc) { wrap.innerHTML = '<div style="color:var(--sub);padding:14px;text-align:center;">មិនទាន់កំណត់គ្រូពេទ្យ «ខ្ញុំ» ក្នុងផ្ទាំងគ្រូពេទ្យ</div>'; return; }
   document.getElementById('scanDocName').textContent = docName(doc);
-  watchAtt(STATE.year, STATE.month);
-  var ym = STATE.year + '-' + pad2(STATE.month), A = attCalc(doc.ID, ym), nd = daysInMonth(STATE.year, STATE.month), totMin = 0, days = 0, rows = '';
+  watchScan(STATE.year, STATE.month);
+  var ym = STATE.year + '-' + pad2(STATE.month), all = SCAN[ym];
+  if (!all) { wrap.innerHTML = '<div style="color:var(--sub);padding:14px;text-align:center;">' + (scanErr ? '⚠️ ទាញពី scan-in-out មិនបាន៖ ' + escapeHtml(scanErr) : 'កំពុងទាញពី scan-in-out…') + '</div>'; return; }
+  function norm(x) { return String(x || '').toLowerCase().replace(/^(dr\.?|វេជ្ជ\.?|វេជ្ជបណ្ឌិត)\s*/i, '').replace(/\s+/g, ' ').trim(); }
+  var names = [doc.NameSPV, doc.NameHMV, docName(doc), 'Dr.Ben Linda', 'Ben Linda'].filter(Boolean).map(norm);
+  var live = all.filter(function (r) { return !r.deleted && r.inTs; });
+  var mine = live.filter(function (r) { var n = norm(r.name); return names.some(function (x) { return x && (n === x || n.indexOf(x) !== -1 || x.indexOf(n) !== -1 && n.length > 2); }); });
+  var byDay = {};
+  mine.sort(function (a, b) { return a.inTs - b.inTs; }).forEach(function (r) { var D = ppDate(r.inTs); if (D.slice(0, 7) === ym) (byDay[D] = byDay[D] || []).push(r); });
+  var nd = daysInMonth(STATE.year, STATE.month), totMin = 0, days = 0, rows = '';
   for (var d = 1; d <= nd; d++) {
-    var ds = ym + '-' + pad2(d), tags = attShiftTags(doc, ds, 'SPV'), arr = (A[ds] || []).filter(function (z) { return z.in || z.out; });
+    var ds = ym + '-' + pad2(d), tags = attShiftTags(doc, ds, 'SPV'), arr = byDay[ds] || [];
     if (!tags.length && !arr.length) continue;
-    var mins = arr.map(function (z) { return (z.in && z.out && z.out > z.in) ? Math.round((z.out - z.in) / 60000) : 0; }), dayMin = mins.reduce(function (a, b) { return a + b; }, 0);
+    var mins = arr.map(function (r) { return r.outTs && r.outTs > r.inTs ? Math.round((r.outTs - r.inTs) / 60000) : 0; }), dayMin = mins.reduce(function (a, b) { return a + b; }, 0);
     if (dayMin) { totMin += dayMin; days++; }
     var dow = new Date(STATE.year, STATE.month - 1, d).getDay(), mk = function (night) { return tags.some(function (t) { return t.night === night; }) ? '✓' : ''; };
     rows += '<tr' + (dow === 0 || dow === 6 ? ' class="we"' : '') + '><td class="l">' + d + '/' + pad2(STATE.month) + ' ' + DOW_KM[DOW_NAMES_EN[dow]] + '</td><td>' + mk(false) + '</td><td>' + mk(true) + '</td>' +
-      '<td>' + (arr.map(function (z) { return z.in ? ppHM(z.in) : '--:--'; }).join('<br>') || '<span style="color:#aaa">—</span>') + '</td>' +
-      '<td>' + (arr.map(function (z) { return z.out ? ppHM(z.out) : '--:--'; }).join('<br>') || '<span style="color:#aaa">—</span>') + '</td>' +
+      '<td>' + (arr.map(function (r) { return ppHM(r.inTs); }).join('<br>') || '<span style="color:#aaa">—</span>') + '</td>' +
+      '<td>' + (arr.map(function (r) { return r.outTs ? ppHM(r.outTs) + (ppDate(r.outTs) !== ds ? '<small style="color:#888"> +' + Math.round((Date.parse(ppDate(r.outTs)) - Date.parse(ds)) / 86400000) + '</small>' : '') : '<span style="color:#d97706">កំពុងធ្វើ</span>'; }).join('<br>') || '<span style="color:#aaa">—</span>') + '</td>' +
       '<td>' + (mins.map(function (x) { return x ? hoursText(x) : '&nbsp;'; }).join('<br>') + (arr.length > 1 && dayMin ? '<br><b>សរុប ' + hoursText(dayMin) + '</b>' : '')) + '</td></tr>';
   }
-  wrap.innerHTML = rows ? '<table class="scanv"><thead><tr><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោងចូល</th><th>ម៉ោងចេញ</th><th>ចំនួនម៉ោង</th></tr></thead><tbody>' + rows +
-    '<tr class="tot"><td colspan="5" class="l">សរុប ' + days + ' ថ្ងៃដែលមានស្កេនគ្រប់</td><td>' + (totMin ? hoursText(totMin) : '') + '</td></tr></tbody></table>'
-    : '<div style="color:var(--sub);padding:14px;text-align:center;">គ្មានវេន SPV ឬម៉ោងស្កេនក្នុងខែនេះ</div>';
+  var hint = '';
+  if (!mine.length) {
+    var seen = {}; live.forEach(function (r) { if (r.name) seen[r.name] = 1; });
+    hint = '<div style="background:#fff7e6;border-radius:10px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">រកមិនឃើញម៉ោងស្កេនឈ្មោះ «' + escapeHtml(docName(doc)) + '» ក្នុង scan-in-out ខែនេះ។ ' +
+      (Object.keys(seen).length ? 'ឈ្មោះដែលមាន៖ ' + escapeHtml(Object.keys(seen).join(', ')) + ' — ត្រូវដាក់ឈ្មោះក្នុងបញ្ជីគ្រូពេទ្យឲ្យដូចគ្នា។' : 'ខែនេះមិនទាន់មានស្កេនសោះ។') + '</div>';
+  }
+  wrap.innerHTML = hint + (rows ? '<table class="scanv"><thead><tr><th>ថ្ងៃ</th><th>ព្រឹក</th><th>យប់</th><th>ម៉ោងចូល</th><th>ម៉ោងចេញ</th><th>ចំនួនម៉ោង</th></tr></thead><tbody>' + rows +
+    '<tr class="tot"><td colspan="5" class="l">សរុប ' + days + ' ថ្ងៃដែលស្កេនគ្រប់</td><td>' + (totMin ? hoursText(totMin) : '') + '</td></tr></tbody></table>'
+    : '<div style="color:var(--sub);padding:14px;text-align:center;">គ្មានវេន SPV ឬម៉ោងស្កេនក្នុងខែនេះ</div>');
 }
 
 function attPage(doc, clinic) {
