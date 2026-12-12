@@ -845,7 +845,7 @@
   <div class="panel" id="panel-duty">
     <div class="card">
       <div style="font-weight:700;font-size:15px;margin-bottom:4px;">ថ្ងៃយាម — គ្រូពេទ្យទាំងអស់</div>
-      <div style="font-size:11.5px;color:var(--sub);margin-bottom:12px;">«បានធ្វើ» = ដល់ថ្ងៃនេះ · «នៅសល់» = ក្រោយថ្ងៃនេះក្នុងខែ · ១២ម៉ោងក្នុងមួយវេន ហើយថ្ងៃដែលធ្វើទាំងព្រឹកទាំងយប់ = ២៤ម៉ោង</div>
+      <div style="font-size:11.5px;color:var(--sub);margin-bottom:12px;">តម្រៀបតាមម៉ោងសរុប (បានធ្វើ + នៅសល់) ច្រើន→តិច · «បានធ្វើ» = ដល់ថ្ងៃនេះ · «នៅសល់» = ក្រោយថ្ងៃនេះក្នុងខែ · ១២ម៉ោងក្នុងមួយវេន ហើយថ្ងៃដែលធ្វើទាំងព្រឹកទាំងយប់ = ២៤ម៉ោង</div>
       <div class="month-nav"><div class="left">
         <button class="nav-btn" id="prevMonthDuty">‹</button>
         <div class="month-label" id="monthLabelDuty">—</div>
@@ -4022,7 +4022,7 @@ function ppDate(ms) { var t = new Date(ms + PP_OFF); return t.getUTCFullYear() +
 function ppHM(ms) { var t = new Date(ms + PP_OFF); return pad2(t.getUTCHours()) + ':' + pad2(t.getUTCMinutes()); }
 function ppMs(dateStr, hm) { var a = dateStr.split('-'), b = hm.split(':'); return Date.UTC(+a[0], +a[1] - 1, +a[2], +b[0], +b[1]) - PP_OFF; }
 function hoursText(mins) { return Math.floor(mins / 60) + 'h' + pad2(mins % 60); }
-// ---- duty summary of EVERY doctor, one table per clinic (A→Z): done (≤ today) and remaining (> today): hours, days, morning, night
+// ---- duty summary of EVERY doctor, one table per clinic (most total hours first, then A→Z): done (≤ today) and remaining (> today): hours, days, morning, night
 function renderDutyAll() {
   var y = STATE.year, m = STATE.month, ym = monthKey(y, m), n = daysInMonth(y, m), wrap = document.getElementById('dutyAllWrap');
   if (!wrap) return;
@@ -4061,7 +4061,10 @@ function renderDutyAll() {
     var list = Object.keys(data[c]).map(function (i) {
       var d = docs[i], nm = (c === 'HMV' ? d.NameHMV : c === 'SPV' ? d.NameSPV : '') || docName(d);
       return { d: d, name: nm, rec: data[c][i] };
-    }).sort(function (a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
+    }).sort(function (a, b) {
+      var ha = a.rec.done.hours + a.rec.left.hours, hb = b.rec.done.hours + b.rec.left.hours;
+      return hb - ha || a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+    });
     if (!list.length) return;
     var tot = { done: z(), left: z() };
     list.forEach(function (r) { ['done', 'left'].forEach(function (k) { for (var f in r.rec[k]) tot[k][f] += r.rec[k][f]; }); });
