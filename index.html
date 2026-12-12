@@ -98,6 +98,8 @@
   table.sched tbody tr.today td{background:var(--row-today);}
   table.sched .today-badge{animation:badgeBlink 1s ease-in-out infinite;}
   @keyframes badgeBlink{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(1.12);}}
+  .cell-slot.not-me{background:transparent !important;color:transparent !important;border-color:transparent !important;box-shadow:none !important;}
+  .cell-slot.not-me *{visibility:hidden !important;}
   .free12{display:table;margin-top:2px;font-size:10.5px;font-weight:700;padding:0 6px;border-radius:10px;white-space:nowrap;}
   .free12.fr-d{background:#fff3d6;color:#a66a00;}
   .free12.fr-n{background:#e9ebff;color:#3b46b8;}
@@ -694,6 +696,7 @@
       <div class="tool-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;">
           <button type="button" class="today-btn btn-edit" onclick="openClinicEditor()">✏️ កែប្រែ</button>
           <button type="button" class="today-btn btn-edit" id="pasteSchedBtn">📥 បិទភ្ជាប់</button>
+          <button type="button" class="today-btn btn-edit" id="onlyMeBtn">👩‍⚕️ តែឈ្មោះខ្ញុំ</button>
           <button type="button" class="today-btn btn-edit" id="colResetBtn" title="ទាញគែមក្បាលជួរ ដើម្បីបង្រួម/ពង្រីក — ចុចនេះដើម្បីកំណត់ដើម">↔ ទទឹងដើម</button>
           <button type="button" class="today-btn btn-edit" id="imgSchedBtn">🖼 រូបភាព</button>
           <button type="button" class="today-btn btn-edit" id="icsBtn">📆 ចូលប្រតិទិន</button>
@@ -1444,6 +1447,7 @@ function bindMonthNav() {
   document.getElementById('prevMonthPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('prevMonthDocPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('printSchedBtn').addEventListener('click', openPrintWho);
+  document.getElementById('onlyMeBtn').addEventListener('click', function () { try { localStorage.setItem('onlyMe', onlyMeOn() ? '0' : '1'); } catch (e) {} applyOnlyMeView(); });
   document.getElementById('imgSchedBtn').addEventListener('click', openImageChooser);
   document.getElementById('icsBtn').addEventListener('click', exportMyShiftsIcs);
   document.getElementById('colResetBtn').addEventListener('click', resetColWidths);
@@ -1716,6 +1720,19 @@ function colHtml(field, dflt) {
   var w = colWPrefs()[field] || dflt || 0;
   return '<col data-f="' + field + '"' + (w ? ' style="width:' + w + 'px"' : '') + '>';
 }
+// on-screen "only my name" view: other doctors' names/rooms are hidden (cells stay in place); saved in this browser
+function onlyMeOn() { try { return localStorage.getItem('onlyMe') === '1'; } catch (e) { return false; } }
+function applyOnlyMeView() {
+  var on = onlyMeOn(), doc = lindaDoctor(), btn = document.getElementById('onlyMeBtn');
+  if (btn) { btn.classList.toggle('btn-primary', on); btn.textContent = on ? '👩‍⚕️ បង្ហាញទាំងអស់' : '👩‍⚕️ តែឈ្មោះខ្ញុំ'; btn.style.display = doc ? '' : 'none'; }
+  var wrap = document.getElementById('scheduleWrap'); if (!wrap) return;
+  var mineN = doc ? [doc.NameSPV, doc.NameHMV].filter(Boolean).map(function (n) { return String(n).toLowerCase(); }) : [];
+  wrap.querySelectorAll('.cell-slot[data-value]').forEach(function (el) {
+    var v = el.getAttribute('data-value'), hide = false;
+    if (on && doc && v) hide = !cellSegments(v).some(function (sg) { return mineN.indexOf(String(baseDoctorName(sg)).toLowerCase()) !== -1; });
+    el.classList.toggle('not-me', hide);
+  });
+}
 function attachColResizers() {
   var tbl = document.querySelector('#scheduleWrap table.sched'); if (!tbl) return;
   var hdrs = tbl.querySelectorAll('thead tr'), hr = hdrs[hdrs.length - 1], cols = tbl.querySelectorAll('colgroup col');
@@ -1889,7 +1906,7 @@ function renderSchedule() {
 
   document.getElementById('scheduleStatsWrap').innerHTML =
     '<div class="stat"><div class="n" style="font-size:17px;">ថ្ងៃយាម ' + myDutyDayCount + 'ថ្ងៃ នៃ ' + nDays + 'ថ្ងៃ</div><div class="l">ព្រឹក ' + dayDutyCount + ' | យប់ ' + nightDutyCount + '<br>' + hoursBreakdown(h24Count, h12DayCount, h12NightCount) + '<br><b>ម៉ោងធ្វើការសរុប ' + (h24Count * 24 + (h12DayCount + h12NightCount) * 12) + 'ម៉ោង នៃ ' + (nDays * 24) + 'ម៉ោង (' + Math.round((h24Count * 24 + (h12DayCount + h12NightCount) * 12) * 100 / (nDays * 24)) + '%)</b><br><b style="color:#0f8f8f;">ទំនេរ៖</b> ' + hoursBreakdown(nDays - myDutyDayCount, h12NightCount, h12DayCount) +
-      '<br><b style="color:#1d6fd1;">✅ ធ្វើរួច ' + doneDays + ' ថ្ងៃ នៃ ' + myDutyDayCount + 'វេន · ព្រឹក ' + doneDay + ' | យប់ ' + doneNight + '<br>ម៉ោងធ្វើរួច ' + doneHours + ' នៃ ' + (h24Count * 24 + (h12DayCount + h12NightCount) * 12) + 'ម៉ោង</b>' + '</div></div>' +
+      '<br><b style="color:#1d6fd1;">✅ ធ្វើរួច ' + doneDays + ' ថ្ងៃ · ' + (doneDay + doneNight) + 'វេន នៃ ' + (dayDutyCount + nightDutyCount) + 'វេន · ព្រឹក ' + doneDay + ' | យប់ ' + doneNight + '<br>ម៉ោងធ្វើរួច ' + doneHours + ' នៃ ' + (h24Count * 24 + (h12DayCount + h12NightCount) * 12) + 'ម៉ោង</b>' + '</div></div>' +
     payByClinicBox(dutyClinicCounts) + allClinicsTotalLine(doneUsd, todayStr);
 
   var banner = document.getElementById('clashBanner');
@@ -1918,6 +1935,7 @@ function renderSchedule() {
   })();
 
   attachColResizers();
+  applyOnlyMeView();
   bindCellClicks();
 }
 
@@ -4401,6 +4419,7 @@ function printSchedule(forImg, onlyMe) {
   var doc = lindaDoctor();
   var clone = tbl.cloneNode(true);
   clone.className = 'sched sp';
+  clone.querySelectorAll('.not-me').forEach(function (el) { el.classList.remove('not-me'); });
   if (onlyMe && doc) {   // keep only the owner's (isLinda) name; every other name is hidden
     var mineN = [doc.NameSPV, doc.NameHMV].filter(Boolean).map(function (n) { return String(n).toLowerCase(); });
     clone.querySelectorAll('.cell-slot[data-value]').forEach(function (el) {
