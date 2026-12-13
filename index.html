@@ -4069,17 +4069,29 @@ function hoursText(mins) { return Math.floor(mins / 60) + 'h' + pad2(mins % 60);
 // consultation (prescription) totals per doctor, same source & rules as kesor2453-sketch.github.io/Prescriptions-by-doctor
 var RX_API = 'https://script.google.com/macros/s/AKfycbwzlLRNk352Jxd9UTvvktk-7zjtzGxLDPE-nnEpyEeHQgwBzMwU1nTwHVU2bDLbxgHDMA/exec', RX = { rows: null, at: 0, err: '', busy: false };
 function rxKey(n) { return String(n || '').toUpperCase().replace(/^\s*DR\.?\s*/, '').replace(/[^A-Zក-៿]/g, ''); }
+function rxAggregate(rows) {
+  var agg = {};
+  rows.forEach(function (r) {
+    if (!r.date || !r.doctor || r.doctor === 'គ្មានវេជ្ជបញ្ជា') return;
+    var ym = String(r.date).slice(0, 7), k = rxKey(r.doctor);
+    (agg[ym] = agg[ym] || {})[k] = (agg[ym][k] || 0) + 1;
+  });
+  return agg;
+}
+// cached counts (tiny) are shown instantly, then refreshed in the background; also prefetched at start-up
+try { var _c = JSON.parse(localStorage.getItem('rxAgg') || 'null'); if (_c && _c.agg) { RX.agg = _c.agg; RX.at = 0; RX.cachedAt = _c.at; } } catch (e) {}
 function loadRx(force) {
-  if (RX.busy || (!force && RX.rows && Date.now() - RX.at < 120000)) return;
-  RX.busy = true;
+  if (RX.busy || (!force && RX.tried && Date.now() - RX.tried < 120000)) return;
+  RX.busy = true; RX.tried = Date.now();
   fetch(RX_API + '?t=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
-    RX.rows = (j.rows || []).filter(function (r) { return r.date && r.doctor && r.doctor !== 'គ្មានវេជ្ជបញ្ជា'; });
-    RX.at = Date.now(); RX.err = '';
+    RX.agg = rxAggregate(j.rows || []); RX.at = Date.now(); RX.cachedAt = RX.at; RX.err = '';
+    try { localStorage.setItem('rxAgg', JSON.stringify({ at: RX.at, agg: RX.agg })); } catch (e) {}
   }).catch(function (e) { RX.err = String(e && e.message || e); }).then(function () {
     RX.busy = false;
     try { if (document.getElementById('panel-duty').classList.contains('active')) renderDutyAll(); } catch (e) {}
   });
 }
+setTimeout(function () { loadRx(); }, 1500);
 // same person spelled slightly differently (e.g. DALINE vs DALIN): treat names within 1 letter as the same person
 function rxNear(a, b) {
   if (a === b) return true;
@@ -4089,11 +4101,7 @@ function rxNear(a, b) {
   var l = a.length > b.length ? a : b, sh = a.length > b.length ? b : a;
   return l.slice(i + 1) === sh.slice(i);
 }
-function rxMonthCounts(ym) {
-  var c = {};
-  (RX.rows || []).forEach(function (r) { if (String(r.date).slice(0, 7) === ym) { var k = rxKey(r.doctor); c[k] = (c[k] || 0) + 1; } });
-  return c;
-}
+function rxMonthCounts(ym) { return (RX.agg && RX.agg[ym]) || {}; }
 
 function renderDutyAll() {
   var y = STATE.year, m = STATE.month, ym = monthKey(y, m), n = daysInMonth(y, m), wrap = document.getElementById('dutyAllWrap');
@@ -4101,7 +4109,7 @@ function renderDutyAll() {
   document.getElementById('monthLabelDuty').textContent = monthLabelKm(y, m);
   var t0 = new Date(), today = t0.getFullYear() + '-' + pad2(t0.getMonth() + 1) + '-' + pad2(t0.getDate());
   loadRx();
-  var rxc = RX.rows ? rxMonthCounts(ym) : null;
+  var rxc = RX.agg ? rxMonthCounts(ym) : null;
   function rxOf(d) { if (!rxc) return null; var t = 0, used = {}, mine = [d.NameSPV, d.NameHMV, docName(d)].filter(Boolean).map(rxKey).filter(Boolean); Object.keys(rxc).forEach(function (rk) { if (!used[rk] && mine.some(function (k) { return rxNear(k, rk); })) { used[rk] = 1; t += rxc[rk]; } }); return t; }
   function rxCell(v) { return '<td style="text-align:center;color:#7c3aed;font-weight:800;">' + (v === null ? (RX.err ? '⚠️' : '…') : v) + '</td>'; }
   var docs = activeDoctorList(), idx = {};
@@ -4152,7 +4160,7 @@ function renderDutyAll() {
       list.map(function (r) {
         return '<tr' + (r.d.isLinda ? ' class="my-duty"' : '') + '><td style="text-align:left;font-weight:700;">' + escapeHtml(r.name) + '</td>' + cells(r.rec.done, '#1d6fd1') + cells(r.rec.left, '#a66a00') + (withRx ? (function () { var v = rxOf(r.d); if (v !== null) rxTot += v; return rxCell(v); })() : '') + '</tr>';
       }).join('') +
-      '</tbody><tfoot><tr style="font-weight:800;background:#f3f6fb;"><td style="text-align:left;">សរុប ' + escapeHtml(c) + '</td>' + cells(tot.done, '#1d6fd1') + cells(tot.left, '#a66a00') + (withRx ? rxCell(rxc ? rxTot : null) : '') + '</tr></tfoot></table>' + (withRx ? '<div style="font-size:11px;color:var(--sub);margin-top:4px;">💊 Consult = ចំនួនវេជ្ជបញ្ជាសរុបប្រចាំខែ ពី Prescriptions-by-doctor (រាប់គ្រប់គ្លីនិក តាមឈ្មោះគ្រូពេទ្យ)' + (RX.err ? ' · ⚠️ ទាញមិនបាន៖ ' + escapeHtml(RX.err) : '') + '</div>' : '');
+      '</tbody><tfoot><tr style="font-weight:800;background:#f3f6fb;"><td style="text-align:left;">សរុប ' + escapeHtml(c) + '</td>' + cells(tot.done, '#1d6fd1') + cells(tot.left, '#a66a00') + (withRx ? rxCell(rxc ? rxTot : null) : '') + '</tr></tfoot></table>' + (withRx ? '<div style="font-size:11px;color:var(--sub);margin-top:4px;">💊 Consult = ចំនួនវេជ្ជបញ្ជាសរុបប្រចាំខែ ពី Prescriptions-by-doctor (រាប់គ្រប់គ្លីនិក តាមឈ្មោះគ្រូពេទ្យ)' + (RX.busy ? ' · 🔄 កំពុងធ្វើបច្ចុប្បន្នភាព…' : (RX.cachedAt ? ' · ទាញនៅ ' + new Date(RX.cachedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')) + (RX.err ? ' · ⚠️ ទាញមិនបាន៖ ' + escapeHtml(RX.err) : '') + '</div>' : '');
   });
   wrap.innerHTML = out || '<div style="color:var(--sub);padding:14px;text-align:center;">គ្មានទិន្នន័យថ្ងៃយាមក្នុងខែនេះ</div>';
 }
