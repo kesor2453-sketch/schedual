@@ -4709,7 +4709,8 @@ function printSchedule(forImg, onlyMe) {
   var orient = cols > 5 ? 'landscape' : 'portrait';
   // fit to ONE sheet: lay the table out at the real page width, then shrink (zoom) until the height fits
   var ps = document.getElementById('psheet'), mm = 96 / 25.4;
-  var pw = (orient === 'landscape' ? 297 : 210) - 16, ph = (orient === 'landscape' ? 210 : 297) - 16;
+  var PM = 3.5;   // print margin on all 4 sides (mm)
+  var pw = (orient === 'landscape' ? 297 : 210) - 2 * PM, ph = (orient === 'landscape' ? 210 : 297) - 2 * PM;
   if (forImg) pw = 1600 / mm;   // picture: fixed 1600px wide, no page-height limit
   ps.style.width = Math.floor(pw * mm) + 'px';
   var fsz = 1;
@@ -4769,8 +4770,13 @@ function printSchedule(forImg, onlyMe) {
   }
   t.style.zoom = z.toFixed(3);
   if (forImg) return;          // caller renders the sheet to a picture, then cleans up
+  if (z < zH * 0.98) {   // width is the limit and the sheet is not full: stretch the rows so the table reaches the bottom edge
+    var rowsN = t.querySelectorAll('tbody tr').length, tH = t.getBoundingClientRect().height, titleH = (ps.querySelector('.sp-title') || { offsetHeight: 24 }).offsetHeight + 6;
+    var extra = ((ph * mm - titleH - 2) - tH) / z * 0.985 / (rowsN || 1);
+    if (extra > 0) t.querySelectorAll('tbody td').forEach(function (td) { td.style.setProperty('padding-top', (2 + extra / 2) + 'px', 'important'); td.style.setProperty('padding-bottom', (2 + extra / 2) + 'px', 'important'); });
+  }
   document.body.classList.remove('psp');
-  runPrint(orient);
+  runPrint(orient, PM);
 }
 
 // ---------- schedule as a picture (download / send to Telegram) ----------
@@ -4882,8 +4888,8 @@ function openImageChooser() {
   }
 }
 
-function runPrint(orient) {
-  var st = document.createElement('style'); st.textContent = '@media print{@page{size:A4 ' + orient + ';margin:8mm}}'; document.head.appendChild(st);
+function runPrint(orient, marginMm) {
+  var st = document.createElement('style'); st.textContent = '@media print{@page{size:A4 ' + orient + ';margin:' + (marginMm || 8) + 'mm}}'; document.head.appendChild(st);
   document.body.classList.add('psp');
   var clean = function () { document.body.classList.remove('psp'); document.getElementById('psheet').innerHTML = ''; document.getElementById('psheet').style.width = ''; st.remove(); window.removeEventListener('afterprint', clean); };
   window.addEventListener('afterprint', clean);
