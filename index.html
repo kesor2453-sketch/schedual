@@ -555,7 +555,7 @@
   table.sp col:first-child{width:calc(84px * var(--ppfs,1)) !important;}
   table.sp td,table.sp th{overflow:hidden;}
   table.sp .cell-slot{min-height:0 !important;display:inline-flex !important;align-items:center;justify-content:center !important;gap:8px;white-space:nowrap;width:100% !important;box-sizing:border-box;border-radius:8px !important;padding:1px 6px !important;border:0 !important;box-shadow:none !important;}
-  table.sp .cell-slot{font-size:calc(12px * var(--ppfs,1)) !important;}
+  table.sp .cell-slot{font-size:calc(15px * var(--ppfs,1)) !important;font-weight:700;}
   table.sp .free12{font-size:calc(10.5px * var(--ppfs,1)) !important;}
   table.sp .cell-slot > span:first-child{flex:none !important;}
   table.sp td.room-end .cell-slot{display:flex !important;justify-content:space-between !important;width:100% !important;gap:6px;}
@@ -4905,7 +4905,7 @@ function showPrintPreview(onlyMe) {
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'ppvBar';
     bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:5000;background:#fff;border-bottom:1px solid #cbd5e1;padding:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,.12);';
-    bar.innerHTML = '<button type="button" class="today-btn btn-edit" id="ppvPrint">🖨️ ព្រីន</button><button type="button" class="today-btn" id="ppvFm">A−</button><b id="ppvFv" style="font-size:12px;min-width:38px;text-align:center;"></b><button type="button" class="today-btn" id="ppvFp">A+</button><button type="button" class="today-btn" id="ppvEq">⇔ ស្មើគ្នា</button><button type="button" class="today-btn" id="ppvWm">ទទឹង −</button><button type="button" class="today-btn" id="ppvWp">ទទឹង +</button><button type="button" class="today-btn" id="ppvHm">កម្ពស់ −</button><button type="button" class="today-btn" id="ppvHp">កម្ពស់ +</button><button type="button" class="today-btn" id="ppvReset">↔ ទទឹងដើម</button><button type="button" class="today-btn" id="ppvClose">✖ បិទ</button><span id="ppvHint" style="font-size:11px;color:#64748b;flex:1;min-width:150px;">ទាញបន្ទាត់ខៀវនៅចុងក្បាលជួរ ដើម្បីបង្រួម/ពង្រីកកាឡោន</span>';
+    bar.innerHTML = '<button type="button" class="today-btn btn-edit" id="ppvPrint">🖨️ ព្រីន</button><button type="button" class="today-btn" id="ppvFm">A−</button><b id="ppvFv" style="font-size:12px;min-width:38px;text-align:center;"></b><button type="button" class="today-btn" id="ppvFp">A+</button><button type="button" class="today-btn" id="ppvEq">⇔ ស្មើគ្នា</button><button type="button" class="today-btn" id="ppvWm">ទទឹង −</button><button type="button" class="today-btn" id="ppvWp">ទទឹង +</button><button type="button" class="today-btn" id="ppvHm">កម្ពស់ −</button><button type="button" class="today-btn" id="ppvHp">កម្ពស់ +</button><button type="button" class="today-btn" id="ppvReset">↔ ទទឹងដើម</button><button type="button" class="today-btn" id="ppvClose">✖ បិទ</button>';
     document.body.appendChild(bar);
     document.getElementById('ppvClose').onclick = closePrintPreview;
     // current unzoomed width of every column, keyed by field; the date column (first) is left alone by the equal/step buttons
