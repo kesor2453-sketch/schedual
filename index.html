@@ -540,21 +540,23 @@
   .sp-stats .stat .n{font-size:13px !important;font-weight:800;color:#000 !important;} .sp-stats .stat .l{font-size:10.5px !important;color:#000 !important;white-space:normal !important;}
   .sp-stats .stat *{color:#000 !important;}
   #psheet{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
-  table.sp{border-collapse:collapse;width:100%;font-size:10.5px;color:#000;}
+  table.sp{border-collapse:collapse;width:100%;font-size:calc(10.5px * var(--ppfs,1));color:#000;}
   table.sp th,table.sp td{padding:3px 4px !important;text-align:center;line-height:1.2;white-space:nowrap;}
   table.sp td.date-cell{white-space:nowrap;text-align:left;}
-  table.sp .dayoff-tag{font-size:10.5px !important;}
-  table.sp thead th{position:static !important;padding:4px 4px !important;font-size:11.5px !important;}
+  table.sp .dayoff-tag{font-size:calc(10.5px * var(--ppfs,1)) !important;}
+  table.sp thead th{position:static !important;padding:4px 4px !important;font-size:calc(11.5px * var(--ppfs,1)) !important;}
   table.sp tr.today td{background:inherit;}
   table.sp .col-name-input{border:0;background:none;}
-  table.sp .dow{display:inline !important;font-size:10.5px !important;font-weight:700;}
+  table.sp .dow{display:inline !important;font-size:calc(10.5px * var(--ppfs,1)) !important;font-weight:700;}
   table.sp td.date-cell *{display:inline;}
   table.sp .today-badge{display:none;}
   table.sp tr{page-break-inside:avoid;}
   table.sp{table-layout:fixed;}
-  table.sp col:first-child{width:84px !important;}
+  table.sp col:first-child{width:calc(84px * var(--ppfs,1)) !important;}
   table.sp td,table.sp th{overflow:hidden;}
   table.sp .cell-slot{min-height:0 !important;display:inline-flex !important;align-items:center;justify-content:center !important;gap:8px;white-space:nowrap;width:100% !important;box-sizing:border-box;border-radius:8px !important;padding:1px 6px !important;border:0 !important;box-shadow:none !important;}
+  table.sp .cell-slot{font-size:calc(12px * var(--ppfs,1)) !important;}
+  table.sp .free12{font-size:calc(10.5px * var(--ppfs,1)) !important;}
   table.sp .cell-slot > span:first-child{flex:none !important;}
   table.sp td.room-end .cell-slot{display:flex !important;justify-content:space-between !important;width:100% !important;gap:6px;}
   table.sp td.room-end .cell-slot > span:first-child{flex:1 1 auto !important;text-align:center;}
@@ -1777,6 +1779,8 @@ function hoursBreakdown(h24, dOnly, nOnly) {
 // ---------- user-adjustable column widths (saved in this browser; used on screen, in print and in the picture) ----------
 function colWPrefs() { try { return JSON.parse(localStorage.getItem('colW') || '{}') || {}; } catch (e) { return {}; } }
 function colWPPrefs() { try { return JSON.parse(localStorage.getItem('colWP') || '{}') || {}; } catch (e) { return {}; } }
+function ppFsGet() { var v = parseFloat(localStorage.getItem('ppFs')); return isFinite(v) && v >= 0.6 && v <= 2.6 ? v : 1; }
+function ppMultiGet() { try { return localStorage.getItem('ppMulti') === '1'; } catch (e) { return false; } }
 function colWPSave(o) { try { localStorage.setItem('colWP', JSON.stringify(o)); } catch (e) {} }
 function colWSave(o) { try { localStorage.setItem('colW', JSON.stringify(o)); } catch (e) {} }
 function colHtml(field, dflt) {
@@ -4697,6 +4701,7 @@ function printSchedule(forImg, onlyMe, preview) {
   var pw = (orient === 'landscape' ? 297 : 210) - 16, ph = (orient === 'landscape' ? 210 : 297) - 16;
   if (forImg) pw = 1600 / mm;   // picture: fixed 1600px wide, no page-height limit
   ps.style.width = Math.floor(pw * mm) + 'px';
+  var fsz = (forImg) ? 1 : ppFsGet(); ps.style.setProperty('--ppfs', fsz);
   document.body.classList.add('psp');
   var t = ps.querySelector('table.sp'); t.style.zoom = 1;
   // SPV morning columns (the ones with a room badge): width = longest name + room, badge pinned to the end; the other columns share the rest equally
@@ -4711,7 +4716,7 @@ function printSchedule(forImg, onlyMe, preview) {
     // room columns share one equal width; the LAST one (3rd) is a little wider so names + time + room always fit
     var base = Math.max.apply(null, wc.length > 1 ? wc.slice(0, -1) : wc), lastW = Math.max(base, wc[wc.length - 1]) + (wc.length > 1 ? 14 : 0);
     var cwl = roomCols.map(function (ci, k) { return Math.ceil((k === roomCols.length - 1 ? lastW : base) + 12); });
-    var datePx = 84, avail = Math.floor(pw * mm) - datePx, cwSum = cwl.reduce(function (a, b) { return a + b; }, 0);
+    var datePx = Math.round(84 * fsz), avail = Math.floor(pw * mm) - datePx, cwSum = cwl.reduce(function (a, b) { return a + b; }, 0);
     var others = ncol - 1 - roomCols.length, rest = (avail - cwSum) / others;
     if (rest < 60) return;
     var cg = t.querySelectorAll('colgroup col');
@@ -4720,7 +4725,7 @@ function printSchedule(forImg, onlyMe, preview) {
   // names must never wrap/clip: every column gets at least its longest content; if that is wider than the page, shrink the whole table to fit
   var need = [], total = 0;
   (function () {
-    var tmp = t.cloneNode(true); tmp.style.cssText = 'table-layout:auto;width:max-content;position:absolute;left:0;top:0;'; tmp.querySelectorAll('col').forEach(function (c) { c.removeAttribute('style'); });
+    var tmp = t.cloneNode(true); tmp.style.cssText = 'table-layout:auto;width:max-content;position:absolute;left:0;top:0;'; tmp.querySelectorAll('col').forEach(function (c) { c.removeAttribute('style'); c.style.setProperty('width', 'auto', 'important'); });
     tmp.querySelectorAll('.cell-slot').forEach(function (cs) { cs.style.width = 'max-content'; });
     ps.appendChild(tmp);
     var cells = tmp.querySelectorAll('tbody tr:first-child td');
@@ -4733,13 +4738,13 @@ function printSchedule(forImg, onlyMe, preview) {
   var cut = need.some(function (n, q) { return cur[q] && cur[q] + 1 < n; });
   var uw = Object.assign({}, colWPrefs(), colWPPrefs()), useUser = avCols.some(function (c) { return uw[c.dataset.f]; });
   var zw = 1;
-  if (useUser) { need = avCols.map(function (c, q) { return uw[c.dataset.f] || need[q]; }); total = need.reduce(function (a, b) { return a + b; }, 0); }
+  if (useUser) { need = avCols.map(function (c, q) { return Math.max(uw[c.dataset.f] || 0, need[q]); }); total = need.reduce(function (a, b) { return a + b; }, 0); }
   if (useUser || cut || !cur.some(Boolean)) {
     avCols.forEach(function (c, q) { c.style.setProperty('width', need[q] + 'px', 'important'); });
     t.style.setProperty('width', total + 'px', 'important'); t.style.maxWidth = 'none';
     zw = Math.min(1, availW / total);
   }
-  var h = t.getBoundingClientRect().height + 40, z = forImg ? 1 : Math.min(zw, (ph * mm - 6) / h * 0.93);
+  var h = t.getBoundingClientRect().height + 40, zH = (ph * mm - 6) / h * 0.93, multi = !forImg && preview !== 'nomulti' && ppMultiGet(), z = forImg ? 1 : (multi ? zw : Math.min(zw, zH));
   var imgW = forImg ? (zw < 1 ? total : availW) : 0;
   if (forImg && zw < 1) ps.style.width = total + 'px';
   // if height (not width) is the limit, widen the columns proportionally so the table still fills the page width
@@ -4751,6 +4756,7 @@ function printSchedule(forImg, onlyMe, preview) {
   }
   t.style.zoom = z.toFixed(3);
   if (forImg) return;          // caller renders the sheet to a picture, then cleans up
+  window.__ppvFit = { z: z, zH: zH, multi: multi };
   if (preview) { window.__ppvOrient = orient; return; }   // stay on screen: the preview lets the user drag columns before printing
   document.body.classList.remove('psp');
   runPrint(orient);
@@ -4872,19 +4878,24 @@ function closePrintPreview() {
   document.body.classList.remove('psp'); ps.innerHTML = ''; ps.style.cssText = '';
 }
 function showPrintPreview(onlyMe) {
+  var ps0 = document.getElementById('psheet'); ps0.style.transform = ''; ps0.style.margin = '';   // measure unscaled
   printSchedule(false, !!onlyMe, true);
   var ps = document.getElementById('psheet'), t = ps.querySelector('table.sp');
   if (!t) return;
   var pageW = parseFloat(ps.style.width) || ps.getBoundingClientRect().width, sc = Math.min(1, (window.innerWidth - 16) / pageW);
-  ps.style.transformOrigin = 'top left'; ps.style.transform = 'scale(' + sc + ')'; ps.style.margin = '58px 8px 8px'; ps.style.boxShadow = '0 0 0 1px #cbd5e1'; ps.style.background = '#fff';
+  ps.style.transformOrigin = 'top left'; ps.style.transform = 'scale(' + sc + ')'; ps.style.margin = '8px'; ps.style.boxShadow = '0 0 0 1px #cbd5e1'; ps.style.background = '#fff';
   document.body.style.minHeight = '';
   var bar = document.getElementById('ppvBar');
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'ppvBar';
     bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:5000;background:#fff;border-bottom:1px solid #cbd5e1;padding:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,.12);';
-    bar.innerHTML = '<button type="button" class="today-btn btn-edit" id="ppvPrint">🖨️ ព្រីន</button><button type="button" class="today-btn" id="ppvReset">↔ ទទឹងដើម</button><button type="button" class="today-btn" id="ppvClose">✖ បិទ</button><span style="font-size:11px;color:#64748b;flex:1;min-width:150px;">ទាញបន្ទាត់ខៀវនៅចុងក្បាលជួរ ដើម្បីបង្រួម/ពង្រីកកាឡោន</span>';
+    bar.innerHTML = '<button type="button" class="today-btn btn-edit" id="ppvPrint">🖨️ ព្រីន</button><button type="button" class="today-btn" id="ppvFm">A−</button><b id="ppvFv" style="font-size:12px;min-width:38px;text-align:center;"></b><button type="button" class="today-btn" id="ppvFp">A+</button><button type="button" class="today-btn" id="ppvMulti"></button><button type="button" class="today-btn" id="ppvReset">↔ ទទឹងដើម</button><button type="button" class="today-btn" id="ppvClose">✖ បិទ</button><span id="ppvHint" style="font-size:11px;color:#64748b;flex:1;min-width:150px;">ទាញបន្ទាត់ខៀវនៅចុងក្បាលជួរ ដើម្បីបង្រួម/ពង្រីកកាឡោន</span>';
     document.body.appendChild(bar);
     document.getElementById('ppvClose').onclick = closePrintPreview;
+    function setFs(d) { var v = Math.round((ppFsGet() + d) * 10) / 10; v = Math.max(0.6, Math.min(2.6, v)); try { localStorage.setItem('ppFs', String(v)); } catch (e) {} showPrintPreview(window.__ppvOnlyMe); }
+    document.getElementById('ppvFm').onclick = function () { setFs(-0.1); };
+    document.getElementById('ppvFp').onclick = function () { setFs(0.1); };
+    document.getElementById('ppvMulti').onclick = function () { try { localStorage.setItem('ppMulti', ppMultiGet() ? '0' : '1'); } catch (e) {} showPrintPreview(window.__ppvOnlyMe); };
     document.getElementById('ppvReset').onclick = function () { colWPSave({}); showPrintPreview(window.__ppvOnlyMe); };
     document.getElementById('ppvPrint').onclick = function () {
       var orient = window.__ppvOrient || 'landscape';
@@ -4894,6 +4905,14 @@ function showPrintPreview(onlyMe) {
     };
   }
   window.__ppvOnlyMe = !!onlyMe;
+  ps.style.marginTop = (bar.offsetHeight + 10) + 'px';
+  var fit = window.__ppvFit || {}, fsNow = ppFsGet();
+  document.getElementById('ppvFv').textContent = Math.round(fsNow * 100) + '%';
+  document.getElementById('ppvMulti').textContent = ppMultiGet() ? '📄 ច្រើនសន្លឹក ✓' : '📄 ១សន្លឹក';
+  var hint = document.getElementById('ppvHint');
+  if (hint) hint.textContent = (!fit.multi && fit.zH < 1 && fit.zH <= fit.z + 0.001)
+    ? '⚠ ពេញ ១សន្លឹក — អក្សរមិនអាចធំជាងនេះទេ (ចុច «ច្រើនសន្លឹក» ដើម្បីឲ្យធំជាង)'
+    : 'ទាញបន្ទាត់ខៀវនៅចុងក្បាលជួរ ដើម្បីបង្រួម/ពង្រីកកាឡោន · A−/A+ ប្តូរទំហំអក្សរ';
   // drag handles on the last header row
   var hr = t.querySelector('thead tr:last-child'), cols = [].slice.call(t.querySelectorAll('colgroup col'));
   if (!hr) return;
