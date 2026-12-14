@@ -1800,11 +1800,26 @@ function applyOnlyMeView() {
     el.classList.toggle('not-me', hide);
   });
 }
+function colOwners(t) {   // header cell that owns each column (handles rowspan/colspan)
+  var owner = [], occ = [];
+  [].forEach.call(t.querySelectorAll('thead tr'), function (tr, ri) {
+    var cpos = 0;
+    [].forEach.call(tr.children, function (th) {
+      while (occ[ri] && occ[ri][cpos]) cpos++;
+      var cs = th.colSpan || 1, rs = th.rowSpan || 1;
+      for (var rr = 0; rr < rs; rr++) for (var cc = 0; cc < cs; cc++) { (occ[ri + rr] = occ[ri + rr] || [])[cpos + cc] = 1; }
+      if (cs === 1) owner[cpos] = th;
+      cpos += cs;
+    });
+  });
+  return owner;
+}
 function attachColResizers() {
   var tbl = document.querySelector('#scheduleWrap table.sched'); if (!tbl) return;
-  var hdrs = tbl.querySelectorAll('thead tr'), hr = hdrs[hdrs.length - 1], cols = tbl.querySelectorAll('colgroup col');
-  [].forEach.call(hr.children, function (th, i) {
-    var col = cols[i]; if (!col) return;
+  var cols = tbl.querySelectorAll('colgroup col'), br = tbl.querySelector('tbody tr'), owners = colOwners(tbl);
+  if (!br) return;
+  [].forEach.call(cols, function (col, i) {
+    var th = owners[i]; if (!th) return;
     th.style.position = 'relative';
     var h = document.createElement('span'); h.className = 'col-rs'; h.title = 'ទាញដើម្បីបង្រួម/ពង្រីក · ចុចពីរដងដើម្បីកំណត់ដើម';
     th.appendChild(h);
@@ -1813,12 +1828,12 @@ function attachColResizers() {
       e.preventDefault(); h.setPointerCapture(e.pointerId);
       var x0 = e.clientX, w0 = th.getBoundingClientRect().width;
       // freeze every column at its current pixel width so only this one moves
-      [].forEach.call(cols, function (c, k) { var w = hr.children[k].getBoundingClientRect().width; c.style.width = w + 'px'; });
+      [].forEach.call(cols, function (c, k) { var w = br.children[k].getBoundingClientRect().width; c.style.width = w + 'px'; });
       tbl.style.tableLayout = 'fixed';
       function mv(ev) { var w = Math.max(40, Math.round(w0 + ev.clientX - x0)); col.style.width = w + 'px'; }
       function up() {
         h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
-        var o = colWPrefs(); [].forEach.call(cols, function (c, k) { o[c.dataset.f] = Math.round(parseFloat(c.style.width) || hr.children[k].getBoundingClientRect().width); });
+        var o = colWPrefs(); [].forEach.call(cols, function (c, k) { o[c.dataset.f] = Math.round(parseFloat(c.style.width) || br.children[k].getBoundingClientRect().width); });
         colWSave(o); renderSchedule();
       }
       h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
@@ -4750,7 +4765,7 @@ function printSchedule(forImg, onlyMe, preview) {
   // if height (not width) is the limit, widen the columns proportionally so the table still fills the page width
   var cgNow = [].slice.call(t.querySelectorAll('colgroup col')), widths = cgNow.map(function (c) { return parseFloat(c.style.width) || c.getBoundingClientRect().width; });
   var wsum = widths.reduce(function (a, b) { return a + b; }, 0), target = forImg ? imgW : availW / z;
-  if (wsum && target > wsum * 1.01) {
+  if (wsum && target > wsum * 1.01 && !(useUser && !forImg)) {   // user-set widths stay exactly as dragged (other columns are not stretched)
     widths.forEach(function (w, q) { cgNow[q].style.setProperty('width', (w * target / wsum) + 'px', 'important'); });
     t.style.setProperty('width', target + 'px', 'important'); t.style.maxWidth = 'none';
   }
@@ -4914,17 +4929,18 @@ function showPrintPreview(onlyMe) {
     ? '⚠ ពេញ ១សន្លឹក — អក្សរមិនអាចធំជាងនេះទេ (ចុច «ច្រើនសន្លឹក» ដើម្បីឲ្យធំជាង)'
     : 'ទាញបន្ទាត់ខៀវនៅចុងក្បាលជួរ ដើម្បីបង្រួម/ពង្រីកកាឡោន · A−/A+ ប្តូរទំហំអក្សរ';
   // drag handles on the last header row
-  var hr = t.querySelector('thead tr:last-child'), cols = [].slice.call(t.querySelectorAll('colgroup col'));
-  if (!hr) return;
-  [].forEach.call(hr.children, function (th, i) {
-    var col = cols[i]; if (!col) return;
-    th.style.position = 'relative';
+  var cols = [].slice.call(t.querySelectorAll('colgroup col')), br = t.querySelector('tbody tr');
+  if (!br || !cols.length) return;
+  var owner = colOwners(t);
+  cols.forEach(function (col, i) {
+    var th = owner[i]; if (!th) return;
+    th.style.setProperty('position', 'relative', 'important');
     var h = document.createElement('span'); h.className = 'col-rs'; var hk = sc * (parseFloat(t.style.zoom) || 1); h.style.cssText = 'position:absolute;top:0;right:' + (-11 / hk) + 'px;width:' + (22 / hk) + 'px;height:100%;background:linear-gradient(90deg,transparent 40%,rgba(37,99,235,.7) 40%,rgba(37,99,235,.7) 60%,transparent 60%);cursor:col-resize;z-index:5;touch-action:none;';
     th.appendChild(h);
     h.addEventListener('pointerdown', function (e) {
       e.preventDefault(); h.setPointerCapture(e.pointerId);
       var z = parseFloat(t.style.zoom) || 1, k = sc * z, x0 = e.clientX;
-      var ws = cols.map(function (c, q) { return hr.children[q].getBoundingClientRect().width / k; }), w0 = ws[i];
+      var ws = cols.map(function (c, q) { return br.children[q].getBoundingClientRect().width / k; }), w0 = ws[i];
       cols.forEach(function (c, q) { c.style.setProperty('width', ws[q] + 'px', 'important'); });
       t.style.tableLayout = 'fixed';
       function mv(ev) {
