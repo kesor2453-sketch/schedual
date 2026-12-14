@@ -4904,9 +4904,23 @@ function showPrintPreview(onlyMe) {
   if (!bar) {
     bar = document.createElement('div'); bar.id = 'ppvBar';
     bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:5000;background:#fff;border-bottom:1px solid #cbd5e1;padding:8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;box-shadow:0 2px 8px rgba(0,0,0,.12);';
-    bar.innerHTML = '<button type="button" class="today-btn btn-edit" id="ppvPrint">🖨️ ព្រីន</button><button type="button" class="today-btn" id="ppvFm">A−</button><b id="ppvFv" style="font-size:12px;min-width:38px;text-align:center;"></b><button type="button" class="today-btn" id="ppvFp">A+</button><button type="button" class="today-btn" id="ppvMulti"></button><button type="button" class="today-btn" id="ppvReset">↔ ទទឹងដើម</button><button type="button" class="today-btn" id="ppvClose">✖ បិទ</button><span id="ppvHint" style="font-size:11px;color:#64748b;flex:1;min-width:150px;">ទាញបន្ទាត់ខៀវនៅចុងក្បាលជួរ ដើម្បីបង្រួម/ពង្រីកកាឡោន</span>';
+    bar.innerHTML = '<button type="button" class="today-btn btn-edit" id="ppvPrint">🖨️ ព្រីន</button><button type="button" class="today-btn" id="ppvFm">A−</button><b id="ppvFv" style="font-size:12px;min-width:38px;text-align:center;"></b><button type="button" class="today-btn" id="ppvFp">A+</button><button type="button" class="today-btn" id="ppvMulti"></button><button type="button" class="today-btn" id="ppvEq">⇔ ស្មើគ្នា</button><button type="button" class="today-btn" id="ppvWm">ទទឹង −</button><button type="button" class="today-btn" id="ppvWp">ទទឹង +</button><button type="button" class="today-btn" id="ppvReset">↔ ទទឹងដើម</button><button type="button" class="today-btn" id="ppvClose">✖ បិទ</button><span id="ppvHint" style="font-size:11px;color:#64748b;flex:1;min-width:150px;">ទាញបន្ទាត់ខៀវនៅចុងក្បាលជួរ ដើម្បីបង្រួម/ពង្រីកកាឡោន</span>';
     document.body.appendChild(bar);
     document.getElementById('ppvClose').onclick = closePrintPreview;
+    // current unzoomed width of every column, keyed by field; the date column (first) is left alone by the equal/step buttons
+    function curWidths() {
+      var t = document.querySelector('#psheet table.sp'), br = t && t.querySelector('tbody tr'); if (!br) return null;
+      var k = (parseFloat(document.getElementById('psheet').style.transform.replace(/[^0-9.]/g, '')) || 1) * (parseFloat(t.style.zoom) || 1);
+      return [].map.call(t.querySelectorAll('colgroup col'), function (c, q) { return { f: c.dataset.f, w: br.children[q].getBoundingClientRect().width / k }; });
+    }
+    function applyW(fn) {
+      var cw = curWidths(); if (!cw) return; var o = {};
+      cw.forEach(function (c, q) { o[c.f] = Math.round(q === 0 ? c.w : Math.max(30, fn(c.w, cw))); });
+      colWPSave(o); showPrintPreview(window.__ppvOnlyMe);
+    }
+    document.getElementById('ppvEq').onclick = function () { applyW(function (w, cw) { return Math.max.apply(null, cw.slice(1).map(function (c) { return c.w; })); }); };
+    document.getElementById('ppvWp').onclick = function () { applyW(function (w) { return w + 10; }); };
+    document.getElementById('ppvWm').onclick = function () { applyW(function (w) { return w - 10; }); };
     function setFs(d) { var v = Math.round((ppFsGet() + d) * 10) / 10; v = Math.max(0.6, Math.min(2.6, v)); try { localStorage.setItem('ppFs', String(v)); } catch (e) {} showPrintPreview(window.__ppvOnlyMe); }
     document.getElementById('ppvFm').onclick = function () { setFs(-0.1); };
     document.getElementById('ppvFp').onclick = function () { setFs(0.1); };
@@ -4927,7 +4941,7 @@ function showPrintPreview(onlyMe) {
   var hint = document.getElementById('ppvHint');
   if (hint) hint.textContent = (!fit.multi && fit.zH < 1 && fit.zH <= fit.z + 0.001)
     ? '⚠ ពេញ ១សន្លឹក — អក្សរមិនអាចធំជាងនេះទេ (ចុច «ច្រើនសន្លឹក» ដើម្បីឲ្យធំជាង)'
-    : 'ទាញបន្ទាត់ខៀវនៅចុងក្បាលជួរ ដើម្បីបង្រួម/ពង្រីកកាឡោន · A−/A+ ប្តូរទំហំអក្សរ';
+    : 'ទាញបន្ទាត់ខៀវដើម្បីបង្រួម/ពង្រីកជួរនីមួយៗ · ស្មើគ្នា = ជួរទាំងអស់ទទឹងស្មើ · ទទឹង ± = ទាំងអស់ស្មើៗ · A−/A+ អក្សរ';
   // drag handles on the last header row
   var cols = [].slice.call(t.querySelectorAll('colgroup col')), br = t.querySelector('tbody tr');
   if (!br || !cols.length) return;
