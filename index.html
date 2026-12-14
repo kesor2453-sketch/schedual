@@ -4755,7 +4755,9 @@ function printSchedule(forImg, onlyMe) {
     t.style.setProperty('width', total + 'px', 'important'); t.style.maxWidth = 'none';
     zw = Math.min(1, availW / total);
   }
-  var h = t.getBoundingClientRect().height + 40, zH = (ph * mm - 6) / h * 0.93, z = forImg ? 1 : Math.min(zw, zH);
+  var h = t.getBoundingClientRect().height + 40, zH = (ph * mm - 6) / h * 0.97, w0sum = [].slice.call(t.querySelectorAll('colgroup col')).reduce(function (a, c) { return a + (parseFloat(c.style.width) || c.getBoundingClientRect().width); }, 0),
+      zwUp = w0sum ? Math.min(3, availW / w0sum) : zw,   // print may scale UP so the sheet is filled and the text is larger
+      z = forImg ? 1 : Math.min(zwUp, zH);
   var imgW = forImg ? (zw < 1 ? total : availW) : 0;
   if (forImg && zw < 1) ps.style.width = total + 'px';
   // if height (not width) is the limit, widen the columns proportionally so the table still fills the page width
