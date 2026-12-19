@@ -242,6 +242,7 @@
   .stat{background:#fbfcfe;border:1px solid var(--line);border-radius:11px;padding:10px 16px;min-width:120px;}
   .stat .n{font-size:17px;font-weight:700;}
   .stat .l{font-size:11px;color:var(--sub);margin-top:2px;}
+  #scheduleStatsWrap.hidden{display:none !important;}
   #scheduleStatsWrap .stat{padding:12px 16px;width:fit-content;max-width:100%;min-width:0;flex:0 0 auto;}
   #scheduleStatsWrap .stat .l,#scheduleStatsWrap .stat .n{white-space:nowrap;}
   #scheduleStatsWrap .stat .n{font-size:17px !important;}
@@ -723,6 +724,7 @@
       <div class="tool-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;">
           <button type="button" class="today-btn btn-edit" onclick="openClinicEditor()">✏️ កែប្រែ</button>
           <button type="button" class="today-btn btn-edit" id="pasteSchedBtn">📥 បិទភ្ជាប់</button>
+          <button type="button" class="today-btn" id="statsBtn">📊 ស្ថិតិ</button>
           <button type="button" class="today-btn btn-edit" id="onlyMeBtn">👩‍⚕️ តែឈ្មោះខ្ញុំ</button>
           <button type="button" class="today-btn btn-edit" id="colResetBtn" title="ទាញគែមក្បាលជួរ ដើម្បីបង្រួម/ពង្រីក — ចុចនេះដើម្បីកំណត់ដើម">↔ ទទឹងដើម</button>
           <button type="button" class="today-btn btn-edit" id="imgSchedBtn">🖼 រូបភាព</button>
@@ -1504,6 +1506,13 @@ function bindMonthNav() {
   document.getElementById('prevMonthPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('prevMonthDocPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('printSchedBtn').addEventListener('click', openPrintWho);
+  function statsShown() { try { return localStorage.getItem('statsShow') === '1'; } catch (e) { return false; } }
+  function applyStatsView() {
+    var on = statsShown(), w = document.getElementById('scheduleStatsWrap'), b = document.getElementById('statsBtn');
+    w.classList.toggle('hidden', !on); b.classList.toggle('btn-edit', on); b.textContent = on ? '📊 លាក់ស្ថិតិ' : '📊 ស្ថិតិ';
+  }
+  document.getElementById('statsBtn').addEventListener('click', function () { try { localStorage.setItem('statsShow', statsShown() ? '0' : '1'); } catch (e) {} applyStatsView(); });
+  applyStatsView();
   document.getElementById('onlyMeBtn').addEventListener('click', function () { try { localStorage.setItem('onlyMe', onlyMeOn() ? '0' : '1'); } catch (e) {} applyOnlyMeView(); });
   document.getElementById('imgSchedBtn').addEventListener('click', openImageChooser);
   document.getElementById('icsBtn').addEventListener('click', exportMyShiftsIcs);
