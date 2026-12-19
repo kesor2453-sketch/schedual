@@ -243,6 +243,9 @@
   .stat .n{font-size:17px;font-weight:700;}
   .stat .l{font-size:11px;color:var(--sub);margin-top:2px;}
   #scheduleStatsWrap.hidden{display:none !important;}
+  .stats-bar{flex:1 1 100%;display:flex;align-items:center;gap:8px;justify-content:space-between;border:1px solid #c9d4ea;background:#fff;border-radius:12px;padding:9px 12px;font:600 13px/1.3 inherit;font-family:inherit;color:#1f2a44;cursor:pointer;box-shadow:0 1px 4px rgba(20,30,60,.08);text-align:left;}
+  .stats-bar .sb-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .stats-bar .sb-a{flex:none;color:#1d6fd1;font-size:12px;}
   #scheduleStatsWrap .stat{padding:12px 16px;width:fit-content;max-width:100%;min-width:0;flex:0 0 auto;}
   #scheduleStatsWrap .stat .l,#scheduleStatsWrap .stat .n{white-space:nowrap;}
   #scheduleStatsWrap .stat .n{font-size:17px !important;}
@@ -719,12 +722,12 @@
       <div class="top-row" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;margin-bottom:12px;">
         <div class="sync-chip" id="spvSyncStatus" style="display:none;"></div>
         <span id="clinicToggleWrap"></span>
+        <button type="button" id="statsBar" class="stats-bar" aria-expanded="false"></button>
         <div class="stat-row" id="scheduleStatsWrap" style="display:contents;"></div>
       </div>
       <div class="tool-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;">
           <button type="button" class="today-btn btn-edit" onclick="openClinicEditor()">✏️ កែប្រែ</button>
           <button type="button" class="today-btn btn-edit" id="pasteSchedBtn">📥 បិទភ្ជាប់</button>
-          <button type="button" class="today-btn" id="statsBtn">📊 ស្ថិតិ</button>
           <button type="button" class="today-btn btn-edit" id="onlyMeBtn">👩‍⚕️ តែឈ្មោះខ្ញុំ</button>
           <button type="button" class="today-btn btn-edit" id="colResetBtn" title="ទាញគែមក្បាលជួរ ដើម្បីបង្រួម/ពង្រីក — ចុចនេះដើម្បីកំណត់ដើម">↔ ទទឹងដើម</button>
           <button type="button" class="today-btn btn-edit" id="imgSchedBtn">🖼 រូបភាព</button>
@@ -1507,12 +1510,16 @@ function bindMonthNav() {
   document.getElementById('prevMonthDocPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('printSchedBtn').addEventListener('click', openPrintWho);
   function statsShown() { try { return localStorage.getItem('statsShow') === '1'; } catch (e) { return false; } }
-  function applyStatsView() {
-    var on = statsShown(), w = document.getElementById('scheduleStatsWrap'), b = document.getElementById('statsBtn');
-    w.classList.toggle('hidden', !on); b.classList.toggle('btn-edit', on); b.textContent = on ? '📊 លាក់ស្ថិតិ' : '📊 ស្ថិតិ';
-  }
-  document.getElementById('statsBtn').addEventListener('click', function () { try { localStorage.setItem('statsShow', statsShown() ? '0' : '1'); } catch (e) {} applyStatsView(); });
-  applyStatsView();
+  function usdTxt(x) { return '$' + (Math.round((x || 0) * 10) / 10).toLocaleString('en-US'); }
+  window.updateStatsBar = function () {
+    var on = statsShown(), w = document.getElementById('scheduleStatsWrap'), b = document.getElementById('statsBar'), q = window.__statsSum;
+    if (!w || !b) return;
+    w.classList.toggle('hidden', !on); b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    var t = q ? '📊 ' + q.duty + '/' + q.n + ' ថ្ងៃ · ✅ ' + q.done + (window.__statsDone != null ? ' · ' + usdTxt(window.__statsDone) : '') : '📊 ស្ថិតិ';
+    b.innerHTML = '<span class="sb-t">' + t + '</span><span class="sb-a">' + (on ? 'លាក់ ▲' : 'លម្អិត ▼') + '</span>';
+  };
+  document.getElementById('statsBar').addEventListener('click', function () { try { localStorage.setItem('statsShow', statsShown() ? '0' : '1'); } catch (e) {} updateStatsBar(); });
+  updateStatsBar();
   document.getElementById('onlyMeBtn').addEventListener('click', function () { try { localStorage.setItem('onlyMe', onlyMeOn() ? '0' : '1'); } catch (e) {} applyOnlyMeView(); });
   document.getElementById('imgSchedBtn').addEventListener('click', openImageChooser);
   document.getElementById('icsBtn').addEventListener('click', exportMyShiftsIcs);
@@ -1695,6 +1702,7 @@ function allClinicsTotalLine(doneDutyUsd, todayStr) {
       Object.keys(e.byClinic).forEach(function (c) { var v = e.byClinic[c], r = getClinicRate(rts, c); imDone += (v.consult || 0) * r.consult + (v.ipd || 0) * r.ipd; });
     });
     var doneTot = (doneDutyUsd || 0) + imDone;
+    window.__statsDone = doneTot; window.__statsMonth = pay + im;
     return '<div class="stat" style="border-color:#c9bdf5;background:#f6f3ff;"><div class="n" style="color:#5b3fd1;font-size:13.5px !important;line-height:1.5;">សរុបប្រចាំខែ ទាំងអស់គ្លីនិក</div><div class="l" style="color:#5b3fd1;font-weight:700;font-size:13.5px !important;line-height:1.5;margin-top:0;">' + fmtBoth(pay + im) + '</div><div class="l" style="color:#1d6fd1;font-weight:700;font-size:12.5px !important;line-height:1.5;margin-top:4px;">✅ គិតត្រឹមថ្ងៃនេះ ' + fmtBoth(doneTot) + '</div></div>';
   } catch (e) { return ''; }
 }
@@ -1996,6 +2004,8 @@ function renderSchedule() {
       '<br><b style="color:#1d6fd1;">✅ ធ្វើរួច ' + doneDays + ' ថ្ងៃ · ' + (doneDay + doneNight) + 'វេន នៃ ' + (dayDutyCount + nightDutyCount) + 'វេន · ព្រឹក ' + doneDay + ' | យប់ ' + doneNight + '<br>ម៉ោងធ្វើរួច ' + doneHours + ' នៃ ' + (h24Count * 24 + (h12DayCount + h12NightCount) * 12) + 'ម៉ោង</b>' + '</div></div>' +
     payByClinicBox(dutyClinicCounts) + allClinicsTotalLine(doneUsd, todayStr);
 
+  window.__statsSum = { duty: myDutyDayCount, n: nDays, done: doneDays };
+  if (typeof updateStatsBar === 'function') updateStatsBar();
   var banner = document.getElementById('clashBanner');
   if (allClashDays.length) {
     banner.textContent = '⚠ ប៉ះទង្គិចវេនត្រូវបានរកឃើញនៅថ្ងៃ: ' + allClashDays.map(function (s) { return s.slice(8); }).join(', ');
