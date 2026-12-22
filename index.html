@@ -3516,6 +3516,7 @@ function rxCompareCell(dateStr, entryByClinic, workedSpv) {
   var spvEntry = (entryByClinic || {}).SPV || {}, hasSpvNumbers = (spvEntry.consult || 0) > 0;
   if (!workedSpv && !hasSpvNumbers) return '<td style="text-align:center;color:#c3c9d3;">—</td>';
   var n = rxOwnerDay(dateStr);
+  if (n !== null) window.__rxSum = (window.__rxSum || 0) + n;
   if (n === null) return '<td style="text-align:center;color:#a8b0bd;font-size:12px;">' + (RX.err ? '⚠️' : '…') + '</td>';
   var real = spvEntry.consult || 0;   // SPV only
   var tag = '';
@@ -3530,6 +3531,7 @@ function renderIncomeTable() {
   var orderedClinics = ['SPV', 'HMV'].filter(function (c) { return clinics.indexOf(c) !== -1; })
     .concat(clinics.filter(function (c) { return c !== 'SPV' && c !== 'HMV'; }).sort());
 
+  window.__rxSum = 0; var sumC = {}, sumI = {};
   var colCount = 3 + orderedClinics.length * 2 + (orderedClinics.indexOf('SPV') !== -1 ? 1 : 0);
   loadRx();   // reference numbers (💊) come from Prescriptions-by-doctor
   var html = '<thead><tr><th style="text-align:left;">កាលបរិច្ឆេទ</th>' +
@@ -3551,6 +3553,7 @@ function renderIncomeTable() {
     anyRow = true;
     var entry = incomeRowForDate(dateStr) || {};
     var entryByClinic = entry.byClinic || {};
+    orderedClinics.forEach(function (c) { var v0 = entryByClinic[c] || {}; sumC[c] = (sumC[c] || 0) + (v0.consult || 0); sumI[c] = (sumI[c] || 0) + (v0.ipd || 0); });
     var dow = new Date(y, m - 1, d).getDay();
     var consultIpdUsd = 0;
     orderedClinics.forEach(function (c) {
@@ -3629,7 +3632,7 @@ function renderIncomeTable() {
         '<span style="cursor:pointer;color:var(--off);font-weight:700;" title="លុបចំនួនចាស់" onclick="clearExtraLegacyUsd(\'' + escapeAttr(c) + '\')">✕</span></div>';
     if ((Number(obj.ipd) || 0) > 0) legacy += '<div style="font-size:10.5px;color:var(--sub);margin-top:3px;">+ IPD ' + obj.ipd + ' (ចំនួនចាស់) ' +
         '<span style="cursor:pointer;color:var(--off);font-weight:700;" title="លុបចំនួនចាស់" onclick="updateIncomeExtra(\'' + escapeAttr(c) + '\',\'ipd\',0)">✕</span></div>';
-    return '<td colspan="2">' + extraNumberInput(c, 'consult', obj.consult) + legacy + '</td>';
+    return '<td colspan="2">' + extraNumberInput(c, 'consult', obj.consult) + legacy + '</td>' + (c === 'SPV' ? '<td></td>' : '');
   }).join('');
   html += '<tr style="background:#f7f8fb;">' +
     '<td class="date-cell" style="font-style:italic;color:var(--sub);">+ ចំនួន Consult ក្រៅ (១ = $1)</td>' +
@@ -3638,6 +3641,18 @@ function renderIncomeTable() {
     '<td>' + roBox('—', 'color:#c3c9d3;') + '</td>' +
     '<td>' + roBox(fmtUsd(extraUsd), 'font-weight:700;') + '</td></tr>';
 
+  // month totals row — 💊 Rx is the sum of the numbers shown in its column (reference only)
+  var hasRx = RX.stat && RX.stat[y + '-' + pad2(m)];
+  html += '<tr style="background:#eef2fb;font-weight:800;"><td class="date-cell" style="color:var(--sub);">សរុបខែ</td>' +
+    orderedClinics.map(function (c) {
+      var rxT = '';
+      if (c === 'SPV') {
+        var diff = (sumC.SPV || 0) - (window.__rxSum || 0);
+        rxT = '<td style="text-align:center;color:#7c3aed;white-space:nowrap;">' + (hasRx ? (window.__rxSum || 0) : '…') +
+          ((hasRx && (sumC.SPV || 0) > 0) ? '<div style="font-size:10px;font-weight:600;color:' + (diff === 0 ? '#15803d' : '#c2410c') + ';">Consult ' + (sumC.SPV || 0) + (diff === 0 ? ' ✓' : ' (' + (diff > 0 ? '+' : '') + diff + ')') + '</div>' : '') + '</td>';
+      }
+      return '<td style="text-align:center;">' + (sumC[c] || 0) + '</td><td style="text-align:center;">' + (sumI[c] || 0) + '</td>' + rxT;
+    }).join('') + '<td></td><td></td><td></td></tr>';
   html += '</tbody>';
   document.getElementById('incomeEntriesTable').innerHTML = html;
 }
