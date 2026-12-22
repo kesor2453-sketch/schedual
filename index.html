@@ -946,7 +946,7 @@
             <div class="rxv-card rxv-tile"><div class="k">គ្រូពេទ្យ</div><div class="v" id="rxDocs">—</div></div>
             <div class="rxv-card rxv-tile"><div class="k">មធ្យមក្នុងមួយថ្ងៃ</div><div class="v" id="rxAvg">—</div></div>
           </div>
-          <div class="rxv-card"><h2 id="rxHead">សរុបប្រចាំខែ តាមគ្រូពេទ្យ</h2><p class="rxv-note">ចំនួនវេជ្ជបញ្ជាដែលគ្រូពេទ្យម្នាក់ៗចេញក្នុងខែដែលបានជ្រើស (រាប់គ្រប់គ្លីនិក)</p><div class="rxv-bars" id="rxBars"></div></div>
+          <div class="rxv-card"><h2 id="rxHead">សរុបប្រចាំខែ តាមគ្រូពេទ្យ</h2><p class="rxv-note">ចំនួនវេជ្ជបញ្ជាដែលគ្រូពេទ្យម្នាក់ៗចេញក្នុងខែដែលបានជ្រើស</p><div class="rxv-bars" id="rxBars"></div></div>
         </section>
         <div class="rxv-foot" id="rxFoot"></div>
       </div>
@@ -3500,10 +3500,13 @@ function rxOwnerDay(dateStr) {
   Object.keys(dd).forEach(function (k) { if (k.indexOf('__') === 0) return; if (mine.some(function (o) { return rxNear(o, k); })) n += dd[k]; });
   return n;
 }
-function rxCompareCell(dateStr, entryByClinic) {
+function rxCompareCell(dateStr, entryByClinic, workedSpv) {
+  // the Prescriptions data has no clinic column (it is the workplace/SPV EMR), so it is only shown for days I worked at SPV
+  var spvEntry = (entryByClinic || {}).SPV || {}, hasSpvNumbers = (spvEntry.consult || 0) > 0;
+  if (!workedSpv && !hasSpvNumbers) return '<td style="text-align:center;color:#c3c9d3;">—</td>';
   var n = rxOwnerDay(dateStr);
   if (n === null) return '<td style="text-align:center;color:#a8b0bd;font-size:12px;">' + (RX.err ? '⚠️' : '…') + '</td>';
-  var real = 0; Object.keys(entryByClinic || {}).forEach(function (c) { real += (entryByClinic[c] && entryByClinic[c].consult) || 0; });
+  var real = spvEntry.consult || 0;   // SPV only
   var tag = '';
   if (real > 0) tag = (real === n) ? ' <span style="color:#15803d;font-weight:800;" title="ត្រូវនឹងរបាយការណ៍">✓</span>'
     : ' <span style="color:#c2410c;font-weight:700;font-size:11px;" title="ខុសពីរបាយការណ៍ (Consult ' + real + ')">' + (n - real > 0 ? '+' : '') + (n - real) + '</span>';
@@ -3516,14 +3519,14 @@ function renderIncomeTable() {
   var orderedClinics = ['SPV', 'HMV'].filter(function (c) { return clinics.indexOf(c) !== -1; })
     .concat(clinics.filter(function (c) { return c !== 'SPV' && c !== 'HMV'; }).sort());
 
-  var colCount = 4 + orderedClinics.length * 2;
+  var colCount = 3 + orderedClinics.length * 2 + (orderedClinics.indexOf('SPV') !== -1 ? 1 : 0);
   loadRx();   // reference numbers (💊) come from Prescriptions-by-doctor
   var html = '<thead><tr><th style="text-align:left;">កាលបរិច្ឆេទ</th>' +
     orderedClinics.map(function (c) {
       var cls = c === 'SPV' ? ' class="group-spv"' : (c === 'HMV' ? ' class="group-hmv"' : '');
-      return '<th' + cls + '>' + escapeHtml(c) + ' Consult</th><th' + cls + '>' + escapeHtml(c) + ' IPD</th>';
+      return '<th' + cls + '>' + escapeHtml(c) + ' Consult</th><th' + cls + '>' + escapeHtml(c) + ' IPD</th>' +
+        (c === 'SPV' ? '<th title="ចំនួន Prescription (SPV) ពី Prescriptions-by-doctor — សម្រាប់ប្រៀបធៀបតែប៉ុណ្ណោះ">💊 Rx</th>' : '');
     }).join('') +
-    '<th title="ចំនួន Prescription ពី Prescriptions-by-doctor — សម្រាប់ប្រៀបធៀបតែប៉ុណ្ណោះ">💊 Rx</th>' +
     '<th>ចំណូល Consult+IPD</th>' +
     '<th>ចំណូលវេន</th><th>សរុបថ្ងៃ</th></tr></thead><tbody>';
   var anyRow = false;
@@ -3587,13 +3590,13 @@ function renderIncomeTable() {
         consultCell = '<div class="room-wrap">' + consultCell + slot + '</div>';
       }
       var ipdCell = works ? incomeNumberInput(dateStr, c, 'ipd', v.ipd) : '<span style="color:#c3c9d3;">—</span>';
-      return '<td>' + consultCell + '</td><td>' + ipdCell + '</td>';
+      return '<td>' + consultCell + '</td><td>' + ipdCell + '</td>' + (c === 'SPV' ? rxCompareCell(dateStr, entryByClinic, workedClinics.indexOf('SPV') !== -1) : '');
     }).join('');
 
     var wkEnd = (dow === 0 || dow === 6);
     if (offDuty) badges += '<span style="display:inline-block;background:#ffe3e3;color:#c92a2a;font-size:10px;font-weight:700;padding:1px 6px;border-radius:20px;margin-left:4px;">ក្រៅកាលវិភាគ</span>';
     html += '<tr' + (offDuty ? ' style="background:#fff1f1;color:#c92a2a;"' : '') + '><td class="date-cell"' + (offDuty || wkEnd ? ' style="color:#c92a2a;"' : '') + '>' + d + '/' + pad2(m) + badges + '<span class="dow"' + (wkEnd ? ' style="color:#c92a2a;"' : '') + '>' + DOW_KM[DOW_NAMES_EN[dow]] + '</span></td>' +
-      cells + rxCompareCell(dateStr, entryByClinic) +
+      cells +
       '<td>' + roBox(fmtUsd(consultIpdUsd), 'font-weight:600;') + '</td>' +
       '<td>' + roBox(fmtUsd(dutyUsd), 'font-weight:600;' + dutyStyle) + '</td>' +
       '<td>' + roBox(fmtUsd(dayTotal), 'font-weight:700;') + '</td></tr>';
@@ -4413,7 +4416,7 @@ function renderDutyAll() {
       list.map(function (r) {
         return '<tr' + (r.d.isLinda ? ' class="my-duty"' : '') + '><td style="text-align:left;font-weight:700;">' + escapeHtml(r.name) + '</td>' + cells(r.rec.done, '#1d6fd1') + cells(r.rec.left, '#a66a00') + (withRx ? (function () { var v = rxOf(r.d); if (v !== null) rxTot += v; return rxCell(v); })() : '') + '</tr>';
       }).join('') +
-      '</tbody><tfoot><tr style="font-weight:800;background:#f3f6fb;"><td style="text-align:left;">សរុប ' + escapeHtml(c) + '</td>' + cells(tot.done, '#1d6fd1') + cells(tot.left, '#a66a00') + (withRx ? rxCell(rxc ? rxTot : null) : '') + '</tr></tfoot></table>' + (withRx ? '<div style="font-size:11px;color:var(--sub);margin-top:4px;">💊 Consult = ចំនួនវេជ្ជបញ្ជាសរុបប្រចាំខែ ពី Prescriptions-by-doctor (រាប់គ្រប់គ្លីនិក តាមឈ្មោះគ្រូពេទ្យ)' + (RX.busy ? ' · 🔄 កំពុងធ្វើបច្ចុប្បន្នភាព…' : (RX.cachedAt ? ' · ទាញនៅ ' + new Date(RX.cachedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')) + (RX.err ? ' · ⚠️ ទាញមិនបាន៖ ' + escapeHtml(RX.err) : '') + '</div>' : '');
+      '</tbody><tfoot><tr style="font-weight:800;background:#f3f6fb;"><td style="text-align:left;">សរុប ' + escapeHtml(c) + '</td>' + cells(tot.done, '#1d6fd1') + cells(tot.left, '#a66a00') + (withRx ? rxCell(rxc ? rxTot : null) : '') + '</tr></tfoot></table>' + (withRx ? '<div style="font-size:11px;color:var(--sub);margin-top:4px;">💊 Consult = ចំនួនវេជ្ជបញ្ជាសរុបប្រចាំខែ ពី Prescriptions-by-doctor (SPV · តាមឈ្មោះគ្រូពេទ្យ)' + (RX.busy ? ' · 🔄 កំពុងធ្វើបច្ចុប្បន្នភាព…' : (RX.cachedAt ? ' · ទាញនៅ ' + new Date(RX.cachedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '')) + (RX.err ? ' · ⚠️ ទាញមិនបាន៖ ' + escapeHtml(RX.err) : '') + '</div>' : '');
   });
   wrap.innerHTML = out || '<div style="color:var(--sub);padding:14px;text-align:center;">គ្មានទិន្នន័យថ្ងៃយាមក្នុងខែនេះ</div>';
 }
