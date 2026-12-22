@@ -3487,6 +3487,28 @@ function myRoomForDate(dateStr) {
   return room;
 }
 
+// 💊 Prescription count of the owner for one day — REFERENCE ONLY. It never fills the Consult boxes:
+// the real numbers come from the 📤 imported SPV report (or typing); this just lets you compare.
+function rxOwnerKeys() {
+  var d = lindaDoctor(), ks = [];
+  if (d) Object.keys(d).forEach(function (f) { if (/^Name/.test(f) && typeof d[f] === 'string' && d[f]) { var k = rxKey(d[f]); if (k && ks.indexOf(k) < 0) ks.push(k); } });
+  return ks;
+}
+function rxOwnerDay(dateStr) {
+  var m = RX.stat && RX.stat[dateStr.slice(0, 7)]; if (!m) return null;
+  var dd = m.dd[dateStr] || {}, mine = rxOwnerKeys(), n = 0;
+  Object.keys(dd).forEach(function (k) { if (k.indexOf('__') === 0) return; if (mine.some(function (o) { return rxNear(o, k); })) n += dd[k]; });
+  return n;
+}
+function rxCompareCell(dateStr, entryByClinic) {
+  var n = rxOwnerDay(dateStr);
+  if (n === null) return '<td style="text-align:center;color:#a8b0bd;font-size:12px;">' + (RX.err ? '⚠️' : '…') + '</td>';
+  var real = 0; Object.keys(entryByClinic || {}).forEach(function (c) { real += (entryByClinic[c] && entryByClinic[c].consult) || 0; });
+  var tag = '';
+  if (real > 0) tag = (real === n) ? ' <span style="color:#15803d;font-weight:800;" title="ត្រូវនឹងរបាយការណ៍">✓</span>'
+    : ' <span style="color:#c2410c;font-weight:700;font-size:11px;" title="ខុសពីរបាយការណ៍ (Consult ' + real + ')">' + (n - real > 0 ? '+' : '') + (n - real) + '</span>';
+  return '<td style="text-align:center;white-space:nowrap;"><span style="color:#7c3aed;font-weight:700;">' + n + '</span>' + tag + '</td>';
+}
 function renderIncomeTable() {
   var y = STATE.year, m = STATE.month;
   var nDays = daysInMonth(y, m);
@@ -3494,12 +3516,14 @@ function renderIncomeTable() {
   var orderedClinics = ['SPV', 'HMV'].filter(function (c) { return clinics.indexOf(c) !== -1; })
     .concat(clinics.filter(function (c) { return c !== 'SPV' && c !== 'HMV'; }).sort());
 
-  var colCount = 3 + orderedClinics.length * 2;
+  var colCount = 4 + orderedClinics.length * 2;
+  loadRx();   // reference numbers (💊) come from Prescriptions-by-doctor
   var html = '<thead><tr><th style="text-align:left;">កាលបរិច្ឆេទ</th>' +
     orderedClinics.map(function (c) {
       var cls = c === 'SPV' ? ' class="group-spv"' : (c === 'HMV' ? ' class="group-hmv"' : '');
       return '<th' + cls + '>' + escapeHtml(c) + ' Consult</th><th' + cls + '>' + escapeHtml(c) + ' IPD</th>';
     }).join('') +
+    '<th title="ចំនួន Prescription ពី Prescriptions-by-doctor — សម្រាប់ប្រៀបធៀបតែប៉ុណ្ណោះ">💊 Rx</th>' +
     '<th>ចំណូល Consult+IPD</th>' +
     '<th>ចំណូលវេន</th><th>សរុបថ្ងៃ</th></tr></thead><tbody>';
   var anyRow = false;
@@ -3569,7 +3593,7 @@ function renderIncomeTable() {
     var wkEnd = (dow === 0 || dow === 6);
     if (offDuty) badges += '<span style="display:inline-block;background:#ffe3e3;color:#c92a2a;font-size:10px;font-weight:700;padding:1px 6px;border-radius:20px;margin-left:4px;">ក្រៅកាលវិភាគ</span>';
     html += '<tr' + (offDuty ? ' style="background:#fff1f1;color:#c92a2a;"' : '') + '><td class="date-cell"' + (offDuty || wkEnd ? ' style="color:#c92a2a;"' : '') + '>' + d + '/' + pad2(m) + badges + '<span class="dow"' + (wkEnd ? ' style="color:#c92a2a;"' : '') + '>' + DOW_KM[DOW_NAMES_EN[dow]] + '</span></td>' +
-      cells +
+      cells + rxCompareCell(dateStr, entryByClinic) +
       '<td>' + roBox(fmtUsd(consultIpdUsd), 'font-weight:600;') + '</td>' +
       '<td>' + roBox(fmtUsd(dutyUsd), 'font-weight:600;' + dutyStyle) + '</td>' +
       '<td>' + roBox(fmtUsd(dayTotal), 'font-weight:700;') + '</td></tr>';
@@ -4225,6 +4249,7 @@ function loadRx(force) {
     RX.busy = false;
     try { if (document.getElementById('panel-duty').classList.contains('active')) renderDutyAll(); } catch (e) {}
     try { if (document.getElementById('panel-rx').classList.contains('active')) renderRxPanel(); } catch (e) {}
+    try { if (document.getElementById('panel-income').classList.contains('active')) renderIncomeTable(); } catch (e) {}
   });
 }
 setTimeout(function () { loadRx(); }, 1500);
