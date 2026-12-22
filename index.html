@@ -624,15 +624,26 @@
   .title-row{display:flex;align-items:center;gap:10px;}
   .bell-wrap{position:relative;}
   .ttl-wrap{min-width:0;} .owner-name{font-size:12.5px;font-weight:700;color:#1d6fd1;margin-top:1px;}
-  #lockScr{position:fixed;inset:0;z-index:99999;background:linear-gradient(160deg,#1d3f8f,#2f6fe0);display:none;align-items:center;justify-content:center;padding:20px;font-family:inherit;}
+  #lockScr{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:18px;font-family:inherit;
+    background:radial-gradient(1200px 700px at 20% -10%,#4f8cff 0%,rgba(79,140,255,0) 60%),radial-gradient(900px 600px at 110% 110%,#7c5cff 0%,rgba(124,92,255,0) 55%),linear-gradient(160deg,#10285e,#1d4fb8);}
   #lockScr.show{display:flex;}
-  #lockScr .lk-card{background:#fff;border-radius:22px;padding:26px 22px;width:100%;max-width:340px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.3);}
-  #lockScr .lk-ic{font-size:40px;} #lockScr .lk-name{font-size:19px;font-weight:800;margin:6px 0 2px;color:#17212b;} #lockScr .lk-sub{font-size:12.5px;color:#66727e;margin-bottom:16px;line-height:1.5;}
-  #lockScr input{width:100%;font-size:26px;letter-spacing:12px;text-align:center;padding:12px;border:2px solid #d6dce6;border-radius:14px;margin-bottom:10px;font-family:inherit;}
-  #lockScr input:focus{outline:none;border-color:#2f6fe0;}
-  #lockScr .lk-btn{width:100%;border:0;border-radius:14px;background:#2f6fe0;color:#fff;font:700 16px inherit;font-family:inherit;padding:13px;cursor:pointer;margin-top:4px;}
-  #lockScr .lk-link{display:block;margin-top:12px;font-size:12px;color:#66727e;background:none;border:0;cursor:pointer;text-decoration:underline;width:100%;font-family:inherit;}
-  #lockScr .lk-err{color:#dc2626;font-size:12.5px;min-height:18px;margin-bottom:4px;font-weight:600;}
+  #lockScr .lk-card{width:100%;max-width:330px;text-align:center;color:#fff;}
+  #lockScr .lk-av{width:84px;height:84px;margin:0 auto 12px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:38px;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.55);box-shadow:0 10px 30px rgba(0,0,0,.25),inset 0 0 20px rgba(255,255,255,.12);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+  #lockScr .lk-name{font-size:21px;font-weight:800;letter-spacing:.2px;text-shadow:0 2px 10px rgba(0,0,0,.25);}
+  #lockScr .lk-sub{font-size:13px;color:rgba(255,255,255,.82);margin:4px 0 18px;line-height:1.5;min-height:20px;}
+  #lockScr .lk-dots{display:flex;justify-content:center;gap:14px;height:20px;margin-bottom:6px;}
+  #lockScr .lk-dot{width:15px;height:15px;border-radius:50%;border:2px solid rgba(255,255,255,.75);transition:transform .12s,background .12s;}
+  #lockScr .lk-dot.on{background:#fff;transform:scale(1.08);box-shadow:0 0 12px rgba(255,255,255,.7);}
+  #lockScr .lk-dots.shake{animation:lkShake .4s;} @keyframes lkShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-7px)}80%{transform:translateX(7px)}}
+  #lockScr .lk-err{color:#ffd0d0;font-size:12.5px;min-height:18px;margin:6px 0 10px;font-weight:700;}
+  #lockScr .lk-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 18px;justify-items:center;margin:0 auto 6px;max-width:270px;}
+  #lockScr .lk-k{width:70px;height:70px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.14);color:#fff;font:600 27px inherit;font-family:inherit;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .1s,transform .08s;-webkit-tap-highlight-color:transparent;}
+  #lockScr .lk-k:active{background:rgba(255,255,255,.38);transform:scale(.94);}
+  #lockScr .lk-k.fn{background:transparent;border-color:transparent;font-size:23px;}
+  #lockScr .lk-k.go{background:#fff;color:#1d4fb8;border-color:#fff;font-size:26px;font-weight:800;}
+  #lockScr .lk-k:disabled{opacity:.45;}
+  #lockScr .lk-links{display:flex;justify-content:center;gap:22px;margin-top:16px;}
+  #lockScr .lk-link{font-size:12.5px;color:rgba(255,255,255,.85);background:none;border:0;cursor:pointer;font-family:inherit;padding:6px 4px;text-decoration:none;border-bottom:1px dashed rgba(255,255,255,.5);}
   .bell-btn{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid #d6dce6;background:#fff;font-size:19px;cursor:pointer;line-height:1;}
   .bell-btn:hover{background:var(--tint);}
   .bell-badge{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;border:2px solid #fff;box-sizing:content-box;}
@@ -725,13 +736,11 @@
 </head>
 <body>
 <div id="lockScr" aria-modal="true" role="dialog"><div class="lk-card">
-  <div class="lk-ic">🔒</div><div class="lk-name">ប៊ិន លីនដា</div><div class="lk-sub" id="lkSub"></div>
-  <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" id="lkIn" placeholder="••••">
-  <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" id="lkIn2" placeholder="••••" style="display:none;">
+  <div class="lk-av">👩‍⚕️</div><div class="lk-name">ប៊ិន លីនដា</div><div class="lk-sub" id="lkSub"></div>
+  <div class="lk-dots" id="lkDots"></div>
   <div class="lk-err" id="lkErr"></div>
-  <button type="button" class="lk-btn" id="lkOk">បញ្ចូល</button>
-  <button type="button" class="lk-link" id="lkAlt" style="display:none;"></button>
-  <button type="button" class="lk-link" id="lkForgot">ភ្លេចលេខកូដ?</button>
+  <div class="lk-pad" id="lkPad"></div>
+  <div class="lk-links"><button type="button" class="lk-link" id="lkAlt" style="display:none;"></button><button type="button" class="lk-link" id="lkForgot">ភ្លេចលេខកូដ?</button></div>
 </div></div>
 <div id="app">
 
@@ -5413,7 +5422,7 @@ function showError(err) {
 
 // ---------- access code (PIN) — a convenience lock on THIS device (the code is stored only as a hash in this browser) ----------
 (function () {
-  var scr, inp, inp2, err, sub, ok, alt, forgot, mode = 'enter', KEY = 'appPinHash';
+  var scr, dots, err, sub, alt, forgot, pad, mode = 'enter', buf = '', first = '', KEY = 'appPinHash', isUnlocked = false, busy = false;
   function hash(t) {
     var data = new TextEncoder().encode('spv-hmv|' + t);
     if (window.crypto && crypto.subtle) return crypto.subtle.digest('SHA-256', data).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
@@ -5421,44 +5430,67 @@ function showError(err) {
     return Promise.resolve('x' + h);
   }
   function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
-  var isUnlocked = false;   // memory only: every time the app is opened (or comes back from the background) the code is asked again
-  function unlocked() { return isUnlocked; }
-  function show(m) {
-    mode = m; err.textContent = ''; inp.value = ''; inp2.value = ''; inp2.style.display = 'none'; alt.style.display = 'none'; forgot.style.display = 'none'; inp.placeholder = '••••';
-    if (m === 'enter') { sub.textContent = 'បញ្ចូលលេខកូដដើម្បីចូលប្រើ'; ok.textContent = 'បញ្ចូល'; forgot.style.display = ''; alt.textContent = 'ប្តូរលេខកូដ'; alt.style.display = ''; }
-    else if (m === 'verify') { sub.textContent = 'បញ្ចូលលេខកូដបច្ចុប្បន្នសិន ដើម្បីប្តូរ'; ok.textContent = 'បន្ត'; alt.textContent = 'បោះបង់'; alt.style.display = ''; }
-    else { sub.textContent = m === 'setup' ? 'កំណត់លេខកូដថ្មី (៤–៨ ខ្ទង់) ដើម្បីការពារកម្មវិធីនេះ' : 'បញ្ចូលលេខកូដថ្មី (៤–៨ ខ្ទង់)'; inp2.style.display = ''; inp.placeholder = 'លេខកូដថ្មី'; inp2.placeholder = 'វាយម្តងទៀត'; ok.textContent = 'រក្សាទុក'; alt.textContent = m === 'setup' ? 'រំលង (មិនប្រើលេខកូដ)' : 'បោះបង់'; alt.style.display = ''; }
-    scr.classList.add('show'); setTimeout(function () { try { inp.focus(); } catch (e) {} }, 100);
+  function drawDots() {
+    var n = Math.max(4, buf.length), h = '';
+    for (var i = 0; i < n; i++) h += '<span class="lk-dot' + (i < buf.length ? ' on' : '') + '"></span>';
+    dots.innerHTML = h;
   }
-  function hide() { scr.classList.remove('show'); try { document.activeElement && document.activeElement.blur(); } catch (e) {} }
-  function wrong() { err.textContent = 'លេខកូដមិនត្រឹមត្រូវ'; inp.value = ''; ok.disabled = true; setTimeout(function () { ok.disabled = false; inp.focus(); }, 1200); }
+  function setSub() {
+    sub.textContent = { enter: 'បញ្ចូលលេខកូដដើម្បីចូលប្រើ', verify: 'បញ្ចូលលេខកូដបច្ចុប្បន្នសិន ដើម្បីប្តូរ',
+      setup: first ? 'វាយលេខកូដម្តងទៀតដើម្បីបញ្ជាក់' : 'កំណត់លេខកូដថ្មី (៤–៨ ខ្ទង់)', change: first ? 'វាយលេខកូដម្តងទៀតដើម្បីបញ្ជាក់' : 'បញ្ចូលលេខកូដថ្មី (៤–៨ ខ្ទង់)' }[mode];
+  }
+  function show(m) {
+    mode = m; buf = ''; first = ''; err.textContent = ''; busy = false;
+    forgot.style.display = m === 'enter' ? '' : 'none';
+    alt.textContent = { enter: 'ប្តូរលេខកូដ', verify: 'បោះបង់', setup: 'រំលង', change: 'បោះបង់' }[m]; alt.style.display = '';
+    setSub(); drawDots(); scr.classList.add('show');
+  }
+  function hide() { scr.classList.remove('show'); }
+  function wrong(msg) { err.textContent = msg || 'លេខកូដមិនត្រឹមត្រូវ'; buf = ''; drawDots(); dots.classList.remove('shake'); void dots.offsetWidth; dots.classList.add('shake'); try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} }
+  function accept() { isUnlocked = true; busy = false; hide(); }
+  function check(final) {   // enter / verify: unlock as soon as the typed digits match; ✓ with no match = wrong
+    if (buf.length < 4) { if (final) wrong('ត្រូវមាន ៤–៨ ខ្ទង់'); return; }
+    var mine = buf; busy = true;
+    hash(mine).then(function (h) {
+      busy = false; if (buf !== mine) return;
+      if (h === stored()) { if (mode === 'verify') show('change'); else accept(); }
+      else if (final) wrong();
+    });
+  }
   function submit() {
-    var v = inp.value.trim();
-    if (mode === 'enter' || mode === 'verify') {
-      hash(v).then(function (h) {
-        if (h !== stored()) { wrong(); return; }
-        if (mode === 'verify') { show('change'); return; }
-        isUnlocked = true; hide();
-      });
-    } else {
-      if (!/^\d{4,8}$/.test(v)) { err.textContent = 'ត្រូវមាន ៤–៨ ខ្ទង់ជាលេខ'; return; }
-      if (v !== inp2.value.trim()) { err.textContent = 'លេខកូដទាំងពីរមិនដូចគ្នា'; return; }
-      hash(v).then(function (h) { try { localStorage.setItem(KEY, h); localStorage.removeItem('appPinSkipped'); } catch (e) {} isUnlocked = true; hide(); if (window.showToast) showToast('✅ បានកំណត់លេខកូដ'); });
-    }
+    if (busy) return;
+    if (mode === 'enter' || mode === 'verify') { check(true); return; }
+    if (!/^\d{4,8}$/.test(buf)) { wrong('ត្រូវមាន ៤–៨ ខ្ទង់ជាលេខ'); return; }
+    if (!first) { first = buf; buf = ''; err.textContent = ''; setSub(); drawDots(); return; }
+    if (buf !== first) { first = ''; setSub(); wrong('លេខកូដទាំងពីរមិនដូចគ្នា — ចាប់ផ្តើមឡើងវិញ'); return; }
+    hash(buf).then(function (h) { try { localStorage.setItem(KEY, h); localStorage.removeItem('appPinSkipped'); } catch (e) {} accept(); if (window.showToast) showToast('✅ បានកំណត់លេខកូដ'); });
+  }
+  function press(k) {
+    if (busy) return;
+    if (k === 'back') { buf = buf.slice(0, -1); }
+    else if (k === 'go') { submit(); return; }
+    else if (buf.length < 8) { buf += k; err.textContent = ''; }
+    drawDots();
+    if ((mode === 'enter' || mode === 'verify') && k !== 'back') check(false);
   }
   function init() {
-    scr = document.getElementById('lockScr'); inp = document.getElementById('lkIn'); inp2 = document.getElementById('lkIn2'); err = document.getElementById('lkErr');
-    sub = document.getElementById('lkSub'); ok = document.getElementById('lkOk'); alt = document.getElementById('lkAlt'); forgot = document.getElementById('lkForgot');
-    ok.addEventListener('click', submit);
-    [inp, inp2].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); }); });
+    scr = document.getElementById('lockScr'); dots = document.getElementById('lkDots'); err = document.getElementById('lkErr');
+    sub = document.getElementById('lkSub'); alt = document.getElementById('lkAlt'); forgot = document.getElementById('lkForgot'); pad = document.getElementById('lkPad');
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'go'].forEach(function (k) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'lk-k' + (k === 'back' ? ' fn' : (k === 'go' ? ' go' : ''));
+      b.textContent = k === 'back' ? '⌫' : (k === 'go' ? '✓' : k); b.addEventListener('mousedown', function (e) { e.preventDefault(); }); b.addEventListener('click', function () { press(k); }); pad.appendChild(b);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (!scr.classList.contains('show')) return;
+      if (/^\d$/.test(e.key)) { e.preventDefault(); press(e.key); } else if (e.key === 'Backspace') { e.preventDefault(); press('back'); } else if (e.key === 'Enter') { e.preventDefault(); press('go'); }
+    });
     alt.addEventListener('click', function () {
       if (mode === 'enter') show('verify');
       else if (mode === 'setup') { try { localStorage.setItem('appPinSkipped', '1'); } catch (e) {} hide(); }
-      else if (mode === 'verify' || mode === 'change') { if (unlocked()) hide(); else show('enter'); }
+      else if (isUnlocked) hide(); else show('enter');
     });
     forgot.addEventListener('click', function () { alert('ភ្លេចលេខកូដ៖ លុបទិន្នន័យគេហទំព័រ (Website Data) របស់កម្មវិធីនេះក្នុង Safari/Settings រួចបើកម្តងទៀត ដើម្បីកំណត់លេខកូដថ្មី។ ទិន្នន័យកាលវិភាគនៅរក្សាទុកក្នុង Firebase មិនបាត់ទេ។'); });
-    // 🔒 button: no code yet → set one; otherwise lock the app now
-    document.getElementById('lockBtn').addEventListener('click', function () {
+    document.getElementById('lockBtn').addEventListener('click', function () {   // 🔒: no code yet → set one; otherwise lock now
       if (!stored()) { show('setup'); return; }
       isUnlocked = false; show('enter');
     });
@@ -5467,8 +5499,8 @@ function showError(err) {
       else if (stored() && !isUnlocked && !scr.classList.contains('show')) show('enter');
     });
     var s0 = stored();
-    if (s0 && !unlocked()) show('enter');
-    else if (!s0) { var skipped = ''; try { skipped = localStorage.getItem('appPinSkipped'); } catch (e) {} if (!skipped) show('setup'); }
+    if (s0) show('enter');
+    else { var skipped = ''; try { skipped = localStorage.getItem('appPinSkipped'); } catch (e) {} if (!skipped) show('setup'); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
