@@ -273,7 +273,7 @@
   .rxv tbody tr.today td{background:var(--rsoft);} .rxv tbody tr.we td{color:#dc2626;} .rxv tbody tr.we td:first-child{font-weight:600;}
   .rxv-status{color:var(--rmuted);font-size:.85rem;padding:30px 0;text-align:center;} .rxv-status.err{color:#dc2626;}
   .rxv-foot{color:var(--rmuted);font-size:.78rem;margin-top:12px;line-height:1.6;}
-  #scheduleStatsWrap.hidden{display:none !important;}
+  #scheduleStatsWrap.hidden,#incomeSummaryWrap.hidden{display:none !important;}
   .stats-bar{flex:1 1 100%;display:flex;align-items:center;gap:8px;justify-content:space-between;border:1px solid #c9d4ea;background:#fff;border-radius:12px;padding:9px 12px;font:600 13px/1.3 inherit;font-family:inherit;color:#1f2a44;cursor:pointer;box-shadow:0 1px 4px rgba(20,30,60,.08);text-align:left;}
   .stats-bar .sb-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .stats-bar .sb-a{flex:none;color:#1d6fd1;font-size:12px;}
@@ -884,7 +884,8 @@
     </div>
     <div class="sticky-stats"><div class="stat-row" id="incomeStats"></div></div>
     <div class="card">
-      <div class="pay-grid" id="incomeSummaryWrap"></div>
+      <button type="button" id="incSumBar" class="stats-bar" aria-expanded="false" style="margin-bottom:0;width:100%;"></button>
+      <div class="pay-grid hidden" id="incomeSummaryWrap" style="margin-top:10px;"></div>
     </div>
 
     <div class="card" id="importCard">
@@ -3454,8 +3455,18 @@ function renderIncome() {
     }).join('');
   }
 
+  window.__incSum = { usd: totalUsd, consult: totalConsult, ipd: totalIpd };
+  updateIncSumBar();
   renderIncomeTable();
 }
+function incSumShown() { try { return localStorage.getItem('incSumShow') === '1'; } catch (e) { return false; } }
+function updateIncSumBar() {
+  var b = document.getElementById('incSumBar'), w = document.getElementById('incomeSummaryWrap'), q = window.__incSum, on = incSumShown();
+  if (!b || !w) return;
+  w.classList.toggle('hidden', !on); b.setAttribute('aria-expanded', on ? 'true' : 'false');
+  b.innerHTML = '<span class="sb-t">' + (q ? '💰 ' + fmtUsd(q.usd) + ' · Consult ' + q.consult + ' · IPD ' + q.ipd : '💰 សរុបតាមគ្លីនិក') + '</span><span class="sb-a">' + (on ? 'លាក់ ▲' : 'លម្អិត ▼') + '</span>';
+}
+document.addEventListener('DOMContentLoaded', function () { try { document.getElementById('incSumBar').addEventListener('click', function () { try { localStorage.setItem('incSumShow', incSumShown() ? '0' : '1'); } catch (e) {} updateIncSumBar(); }); } catch (e) {} });
 
 var DOW_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
