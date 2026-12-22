@@ -242,6 +242,26 @@
   .stat{background:#fbfcfe;border:1px solid var(--line);border-radius:11px;padding:10px 16px;min-width:120px;}
   .stat .n{font-size:17px;font-weight:700;}
   .stat .l{font-size:11px;color:var(--sub);margin-top:2px;}
+  /* 💊 Consult tab — same look as the Prescriptions-by-doctor page */
+  .rxv{--rbg:#f4f6f8;--rpanel:#fff;--rfg:#17212b;--rmuted:#66727e;--rline:#e2e7ec;--racc:#0f766e;--rsoft:#e6f4f2;color:var(--rfg);}
+  .rxv h1{font-size:1.2rem;margin:0;font-weight:700;}
+  .rxv-sub{color:var(--rmuted);margin:4px 0 0;font-size:.88rem;} .rxv-sub b{color:var(--rfg);font-weight:600;}
+  .rxv-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px;}
+  .rxv-tabs button{font:inherit;font-size:.9rem;font-weight:600;padding:10px 16px;border-radius:999px;border:1px solid var(--racc);background:var(--racc);color:#fff;}
+  .rxv-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px;}
+  .rxv-bar select,.rxv-btn{font:inherit;font-size:.9rem;padding:8px 12px;border-radius:10px;border:1px solid var(--rline);background:var(--rpanel);color:var(--rfg);}
+  .rxv-btn{cursor:pointer;}
+  .rxv-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:14px;}
+  .rxv-card{background:var(--rpanel);border:1px solid var(--rline);border-radius:14px;padding:16px;min-width:0;}
+  .rxv-tile .k{color:var(--rmuted);font-size:.8rem;} .rxv-tile .v{font-size:1.8rem;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums;}
+  .rxv h2{font-size:1rem;margin:0 0 2px;font-weight:600;} .rxv-note{color:var(--rmuted);font-size:.8rem;margin:0 0 12px;}
+  .rxv-bars .row{display:grid;grid-template-columns:minmax(110px,36%) 1fr auto;gap:10px;align-items:center;margin:10px 0;font-size:.9rem;}
+  .rxv-bars .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rxv-bars .track{height:22px;background:var(--rsoft);border-radius:6px;overflow:hidden;} .rxv-bars .fill{height:100%;border-radius:6px;}
+  .rxv-bars .n{font-weight:600;font-variant-numeric:tabular-nums;min-width:2.6em;text-align:right;}
+  .rxv-bars .row.soft .name,.rxv-bars .row.soft .n{color:var(--rmuted);}
+  .rxv-status{color:var(--rmuted);font-size:.85rem;padding:30px 0;text-align:center;} .rxv-status.err{color:#dc2626;}
+  .rxv-foot{color:var(--rmuted);font-size:.78rem;margin-top:12px;line-height:1.6;}
   #scheduleStatsWrap.hidden{display:none !important;}
   .stats-bar{flex:1 1 100%;display:flex;align-items:center;gap:8px;justify-content:space-between;border:1px solid #c9d4ea;background:#fff;border-radius:12px;padding:9px 12px;font:600 13px/1.3 inherit;font-family:inherit;color:#1f2a44;cursor:pointer;box-shadow:0 1px 4px rgba(20,30,60,.08);text-align:left;}
   .stats-bar .sb-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -704,6 +724,7 @@
       <div class="tab" data-panel="panel-income"><span class="tab-ic">📈</span><span>ចំណូល</span></div>
       <div class="tab" data-panel="panel-scan"><span class="tab-ic">🕘</span><span>ស្កេន SPV</span></div>
       <div class="tab" data-panel="panel-duty"><span class="tab-ic">⏱</span><span>ថ្ងៃយាម</span></div>
+      <div class="tab" data-panel="panel-rx"><span class="tab-ic">💊</span><span>Consult</span></div>
       <div class="tab" data-panel="panel-history"><span class="tab-ic">🏥</span><span>លុយធ្វើការគ្លីនិកសរុប</span></div>
     </div>
   </header>
@@ -885,6 +906,25 @@
         <button class="nav-btn" id="nextMonthScan">›</button>
       </div></div>
       <div style="overflow-x:auto;" id="scanWrap"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-rx">
+    <div class="rxv">
+      <div class="rxv-h"><h1>ចំនួន Prescription តាមគ្រូពេទ្យ</h1><p class="rxv-sub" id="rxTake">កំពុងទាញទិន្នន័យ…</p></div>
+      <div class="rxv-tabs"><button type="button" aria-selected="true">សរុបប្រចាំខែ តាមគ្រូពេទ្យ</button></div>
+      <div class="rxv-bar"><select id="rxMonth" aria-label="ខែ"></select><span style="flex:1 1 auto;"></span><button type="button" class="rxv-btn" id="rxReload">↻ ផ្ទុកឡើងវិញ</button></div>
+      <div class="rxv-status" id="rxStatus">កំពុងទាញទិន្នន័យ…</div>
+      <div id="rxBody" hidden>
+        <div class="rxv-tiles">
+          <div class="rxv-card rxv-tile"><div class="k">វេជ្ជបញ្ជាសរុបក្នុងខែ</div><div class="v" id="rxTotal">—</div></div>
+          <div class="rxv-card rxv-tile"><div class="k">ចំនួនថ្ងៃ</div><div class="v" id="rxDays">—</div></div>
+          <div class="rxv-card rxv-tile"><div class="k">គ្រូពេទ្យ</div><div class="v" id="rxDocs">—</div></div>
+          <div class="rxv-card rxv-tile"><div class="k">មធ្យមក្នុងមួយថ្ងៃ</div><div class="v" id="rxAvg">—</div></div>
+        </div>
+        <div class="rxv-card"><h2 id="rxHead">សរុបប្រចាំខែ តាមគ្រូពេទ្យ</h2><p class="rxv-note">ចំនួនវេជ្ជបញ្ជាដែលគ្រូពេទ្យម្នាក់ៗចេញក្នុងខែដែលបានជ្រើស (រាប់គ្រប់គ្លីនិក)</p><div class="rxv-bars" id="rxBars"></div></div>
+        <div class="rxv-foot" id="rxFoot"></div>
+      </div>
     </div>
   </div>
 
@@ -1488,6 +1528,7 @@ function bindTabs() {
       if (t.dataset.panel === 'panel-history') renderClinicLedger();
       if (t.dataset.panel === 'panel-duty') renderDutyAll();
       if (t.dataset.panel === 'panel-scan') renderScanSPV();
+      if (t.dataset.panel === 'panel-rx') renderRxPanel();
       if (t.dataset.panel === 'panel-doctors') renderDoctors();
       if (t.dataset.panel === 'panel-doctors') loadPayroll();
       if (t.dataset.panel === 'panel-income') renderIncome();
@@ -4132,17 +4173,35 @@ function rxAggregate(rows) {
   });
   return agg;
 }
+var RX_NODOC = 'គ្មានឈ្មោះគ្រូពេទ្យ';
+function rxBuildStat(rows) {   // per month: doctors (display name + count), number of days, visits without prescription
+  var raw = rows.filter(function (r) { return r.date && r.doctor; }), variants = {}, disp = {}, stat = {};
+  raw.forEach(function (r) { if (r.doctor === 'គ្មានវេជ្ជបញ្ជា' || r.doctor === RX_NODOC) return; var k = rxKey(r.doctor); (variants[k] = variants[k] || {})[r.doctor] = ((variants[k] || {})[r.doctor] || 0) + 1; });
+  Object.keys(variants).forEach(function (k) { var best = Object.keys(variants[k]).sort(function (a, b) { return variants[k][b] - variants[k][a]; })[0]; disp[k] = 'Dr. ' + best.trim().replace(/^dr\.?\s*/i, '').toUpperCase(); });
+  raw.forEach(function (r) {
+    var ym = String(r.date).slice(0, 7), m = stat[ym] || (stat[ym] = { d: {}, days: {}, noRx: 0 });
+    m.days[String(r.date).slice(0, 10)] = 1;
+    if (r.doctor === 'គ្មានវេជ្ជបញ្ជា') { m.noRx++; return; }
+    var k = r.doctor === RX_NODOC ? '__NODOC' : rxKey(r.doctor), o = m.d[k] || (m.d[k] = { name: k === '__NODOC' ? RX_NODOC : disp[k], n: 0 });
+    o.n++;
+  });
+  Object.keys(stat).forEach(function (ym) { stat[ym].days = Object.keys(stat[ym].days).length; });
+  return stat;
+}
+try { var _cs = JSON.parse(localStorage.getItem('rxStat') || 'null'); if (_cs && _cs.stat) { RX.stat = _cs.stat; RX.statAt = _cs.at; } } catch (e) {}
 // cached counts (tiny) are shown instantly, then refreshed in the background; also prefetched at start-up
 try { var _c = JSON.parse(localStorage.getItem('rxAgg') || 'null'); if (_c && _c.agg) { RX.agg = _c.agg; RX.at = 0; RX.cachedAt = _c.at; } } catch (e) {}
 function loadRx(force) {
   if (RX.busy || (!force && RX.tried && Date.now() - RX.tried < 120000)) return;
   RX.busy = true; RX.tried = Date.now();
   fetch(RX_API + '?t=' + Date.now()).then(function (r) { return r.json(); }).then(function (j) {
-    RX.agg = rxAggregate(j.rows || []); RX.at = Date.now(); RX.cachedAt = RX.at; RX.err = '';
+    RX.agg = rxAggregate(j.rows || []); RX.stat = rxBuildStat(j.rows || []); RX.statAt = Date.now(); RX.at = Date.now(); RX.cachedAt = RX.at; RX.err = '';
+    try { localStorage.setItem('rxStat', JSON.stringify({ at: RX.statAt, stat: RX.stat })); } catch (e) {}
     try { localStorage.setItem('rxAgg', JSON.stringify({ at: RX.at, agg: RX.agg })); } catch (e) {}
   }).catch(function (e) { RX.err = String(e && e.message || e); }).then(function () {
     RX.busy = false;
     try { if (document.getElementById('panel-duty').classList.contains('active')) renderDutyAll(); } catch (e) {}
+    try { if (document.getElementById('panel-rx').classList.contains('active')) renderRxPanel(); } catch (e) {}
   });
 }
 setTimeout(function () { loadRx(); }, 1500);
@@ -4155,6 +4214,47 @@ function rxNear(a, b) {
   var l = a.length > b.length ? a : b, sh = a.length > b.length ? b : a;
   return l.slice(i + 1) === sh.slice(i);
 }
+var RX_COLORS = ['#0f766e', '#2563eb', '#d97706', '#be185d', '#7c3aed', '#0891b2', '#65a30d', '#dc2626'];
+function renderRxPanel() {
+  var sel = document.getElementById('rxMonth'), st = document.getElementById('rxStatus'), body = document.getElementById('rxBody');
+  if (!RX.stat) {
+    body.hidden = true; st.hidden = false;
+    st.className = 'rxv-status' + (RX.err ? ' err' : ''); st.textContent = RX.err ? 'ទាញទិន្នន័យមិនបាន៖ ' + RX.err : 'កំពុងទាញទិន្នន័យ…';
+    loadRx(); return;
+  }
+  var months = Object.keys(RX.stat).sort().reverse();
+  if (!months.length) { body.hidden = true; st.hidden = false; st.textContent = 'មិនទាន់មានទិន្នន័យ'; return; }
+  var keep = sel.value, want = STATE.year + '-' + pad2(STATE.month);
+  sel.innerHTML = months.map(function (m) { return '<option value="' + m + '">' + monthLabelKm(+m.slice(0, 4), +m.slice(5, 7)) + '</option>'; }).join('');
+  sel.value = (keep && months.indexOf(keep) >= 0) ? keep : (months.indexOf(want) >= 0 ? want : months[0]);
+  var ym = sel.value, m = RX.stat[ym], list = [];
+  // same person spelled within 1 letter → one row
+  Object.keys(m.d).forEach(function (k) {
+    if (k === '__NODOC') return;
+    var hit = list.filter(function (x) { return rxNear(x.k, k); })[0];
+    if (hit) { if (m.d[k].n > hit.top) { hit.name = m.d[k].name; hit.top = m.d[k].n; } hit.n += m.d[k].n; }
+    else list.push({ k: k, name: m.d[k].name, n: m.d[k].n, top: m.d[k].n });
+  });
+  list.sort(function (a, b) { return b.n - a.n; });
+  var named = list.length, total = list.reduce(function (a, x) { return a + x.n; }, 0);
+  if (m.d.__NODOC) { list.push({ k: '__NODOC', name: RX_NODOC, n: m.d.__NODOC.n, soft: true }); total += m.d.__NODOC.n; }
+  var max = list.length ? Math.max.apply(null, list.map(function (x) { return x.n; })) : 1, ci = 0;
+  document.getElementById('rxTotal').textContent = total.toLocaleString('en-US');
+  document.getElementById('rxDays').textContent = m.days;
+  document.getElementById('rxDocs').textContent = named;
+  document.getElementById('rxAvg').textContent = m.days ? Math.round(total / m.days).toLocaleString('en-US') : '—';
+  var label = monthLabelKm(+ym.slice(0, 4), +ym.slice(5, 7));
+  document.getElementById('rxHead').textContent = 'សរុបប្រចាំខែ ' + label;
+  document.getElementById('rxBars').innerHTML = list.map(function (x) {
+    var col = x.soft ? '#94a3b8' : RX_COLORS[ci++ % RX_COLORS.length];
+    return '<div class="row' + (x.soft ? ' soft' : '') + '"><span class="name" title="' + escapeHtml(x.name) + '">' + escapeHtml(x.name) + '</span><div class="track"><div class="fill" style="width:' + (x.n / max * 100) + '%;background:' + col + ';"></div></div><span class="n">' + x.n.toLocaleString('en-US') + '</span></div>';
+  }).join('');
+  var top = list.filter(function (x) { return !x.soft; })[0];
+  document.getElementById('rxTake').innerHTML = top ? '<b>' + escapeHtml(label) + '</b> — វេជ្ជបញ្ជា <b>' + total.toLocaleString('en-US') + '</b> · ច្រើនជាងគេ <b>' + escapeHtml(top.name) + '</b> <b>' + top.n + '</b>' : '';
+  document.getElementById('rxFoot').innerHTML = (RX.busy ? '🔄 កំពុងធ្វើបច្ចុប្បន្នភាព… ' : 'ទាញនៅ ' + new Date(RX.statAt || Date.now()).toLocaleString('en-GB') + ' · ') + '«គ្មានវេជ្ជបញ្ជា» (' + (m.noRx || 0) + ') មិនរាប់ចូលសរុប។ «' + RX_NODOC + '» = មានវេជ្ជបញ្ជា តែមិនមានឈ្មោះគ្រូពេទ្យ។';
+  st.hidden = true; body.hidden = false;
+}
+document.addEventListener('DOMContentLoaded', function () { try { document.getElementById('rxMonth').addEventListener('change', renderRxPanel); document.getElementById('rxReload').addEventListener('click', function () { document.getElementById('rxStatus').hidden = false; document.getElementById('rxStatus').textContent = 'កំពុងទាញទិន្នន័យ…'; loadRx(true); }); } catch (e) {} });
 function rxMonthCounts(ym) { return (RX.agg && RX.agg[ym]) || {}; }
 
 function renderDutyAll() {
