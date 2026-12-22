@@ -623,6 +623,16 @@
   /* notifications bell */
   .title-row{display:flex;align-items:center;gap:10px;}
   .bell-wrap{position:relative;}
+  .ttl-wrap{min-width:0;} .owner-name{font-size:12.5px;font-weight:700;color:#1d6fd1;margin-top:1px;}
+  #lockScr{position:fixed;inset:0;z-index:99999;background:linear-gradient(160deg,#1d3f8f,#2f6fe0);display:none;align-items:center;justify-content:center;padding:20px;font-family:inherit;}
+  #lockScr.show{display:flex;}
+  #lockScr .lk-card{background:#fff;border-radius:22px;padding:26px 22px;width:100%;max-width:340px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.3);}
+  #lockScr .lk-ic{font-size:40px;} #lockScr .lk-name{font-size:19px;font-weight:800;margin:6px 0 2px;color:#17212b;} #lockScr .lk-sub{font-size:12.5px;color:#66727e;margin-bottom:16px;line-height:1.5;}
+  #lockScr input{width:100%;font-size:26px;letter-spacing:12px;text-align:center;padding:12px;border:2px solid #d6dce6;border-radius:14px;margin-bottom:10px;font-family:inherit;}
+  #lockScr input:focus{outline:none;border-color:#2f6fe0;}
+  #lockScr .lk-btn{width:100%;border:0;border-radius:14px;background:#2f6fe0;color:#fff;font:700 16px inherit;font-family:inherit;padding:13px;cursor:pointer;margin-top:4px;}
+  #lockScr .lk-link{display:block;margin-top:12px;font-size:12px;color:#66727e;background:none;border:0;cursor:pointer;text-decoration:underline;width:100%;font-family:inherit;}
+  #lockScr .lk-err{color:#dc2626;font-size:12.5px;min-height:18px;margin-bottom:4px;font-weight:600;}
   .bell-btn{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid #d6dce6;background:#fff;font-size:19px;cursor:pointer;line-height:1;}
   .bell-btn:hover{background:var(--tint);}
   .bell-badge{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;border:2px solid #fff;box-sizing:content-box;}
@@ -714,12 +724,22 @@
 </style>
 </head>
 <body>
+<div id="lockScr" aria-modal="true" role="dialog"><div class="lk-card">
+  <div class="lk-ic">🔒</div><div class="lk-name">ប៊ិន លីនដា</div><div class="lk-sub" id="lkSub"></div>
+  <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" id="lkIn" placeholder="••••">
+  <input type="password" inputmode="numeric" autocomplete="off" maxlength="8" id="lkIn2" placeholder="••••" style="display:none;">
+  <div class="lk-err" id="lkErr"></div>
+  <button type="button" class="lk-btn" id="lkOk">បញ្ចូល</button>
+  <button type="button" class="lk-link" id="lkAlt" style="display:none;"></button>
+  <button type="button" class="lk-link" id="lkForgot">ភ្លេចលេខកូដ?</button>
+</div></div>
 <div id="app">
 
   <header class="top">
     <div class="title-row">
-      <h1>តារាងវេន SPV + HMV</h1>
-      <div class="bell-wrap">
+      <div class="ttl-wrap"><h1>តារាងវេន SPV + HMV</h1><div class="owner-name">👩‍⚕️ ប៊ិន លីនដា</div></div>
+      <button type="button" class="bell-btn" id="lockBtn" title="លេខកូដ / ចាក់សោ" style="margin-left:auto;margin-right:8px;">🔒</button>
+      <div class="bell-wrap" style="margin-left:0;">
         <button type="button" class="bell-btn" id="bellBtn" title="ការជូនដំណឹង">🔔</button>
         <span class="bell-badge" id="bellBadge">0</span>
         <div class="notif-panel" id="notifPanel">
@@ -5389,6 +5409,63 @@ function showError(err) {
   box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
   box.addEventListener('touchmove', function (e) { if (drag) e.preventDefault(); }, { passive: false });
   box.addEventListener('contextmenu', function (e) { if (drag || timer) e.preventDefault(); });
+})();
+
+// ---------- access code (PIN) — a convenience lock on THIS device (the code is stored only as a hash in this browser) ----------
+(function () {
+  var scr, inp, inp2, err, sub, ok, alt, forgot, mode = 'enter', KEY = 'appPinHash';
+  function hash(t) {
+    var data = new TextEncoder().encode('spv-hmv|' + t);
+    if (window.crypto && crypto.subtle) return crypto.subtle.digest('SHA-256', data).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
+    var h = 5381, str = 'spv-hmv|' + t; for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) | 0;
+    return Promise.resolve('x' + h);
+  }
+  function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function unlocked() { try { return sessionStorage.getItem('appUnlocked') === '1'; } catch (e) { return false; } }
+  function show(m) {
+    mode = m; err.textContent = ''; inp.value = ''; inp2.value = ''; inp2.style.display = 'none'; alt.style.display = 'none'; forgot.style.display = 'none'; inp.placeholder = '••••';
+    if (m === 'enter') { sub.textContent = 'បញ្ចូលលេខកូដដើម្បីចូលប្រើ'; ok.textContent = 'បញ្ចូល'; forgot.style.display = ''; alt.textContent = 'ប្តូរលេខកូដ'; alt.style.display = ''; }
+    else if (m === 'verify') { sub.textContent = 'បញ្ចូលលេខកូដបច្ចុប្បន្នសិន ដើម្បីប្តូរ'; ok.textContent = 'បន្ត'; alt.textContent = 'បោះបង់'; alt.style.display = ''; }
+    else { sub.textContent = m === 'setup' ? 'កំណត់លេខកូដថ្មី (៤–៨ ខ្ទង់) ដើម្បីការពារកម្មវិធីនេះ' : 'បញ្ចូលលេខកូដថ្មី (៤–៨ ខ្ទង់)'; inp2.style.display = ''; inp.placeholder = 'លេខកូដថ្មី'; inp2.placeholder = 'វាយម្តងទៀត'; ok.textContent = 'រក្សាទុក'; alt.textContent = m === 'setup' ? 'រំលង (មិនប្រើលេខកូដ)' : 'បោះបង់'; alt.style.display = ''; }
+    scr.classList.add('show'); setTimeout(function () { try { inp.focus(); } catch (e) {} }, 100);
+  }
+  function hide() { scr.classList.remove('show'); try { document.activeElement && document.activeElement.blur(); } catch (e) {} }
+  function wrong() { err.textContent = 'លេខកូដមិនត្រឹមត្រូវ'; inp.value = ''; ok.disabled = true; setTimeout(function () { ok.disabled = false; inp.focus(); }, 1200); }
+  function submit() {
+    var v = inp.value.trim();
+    if (mode === 'enter' || mode === 'verify') {
+      hash(v).then(function (h) {
+        if (h !== stored()) { wrong(); return; }
+        if (mode === 'verify') { show('change'); return; }
+        try { sessionStorage.setItem('appUnlocked', '1'); } catch (e) {} hide();
+      });
+    } else {
+      if (!/^\d{4,8}$/.test(v)) { err.textContent = 'ត្រូវមាន ៤–៨ ខ្ទង់ជាលេខ'; return; }
+      if (v !== inp2.value.trim()) { err.textContent = 'លេខកូដទាំងពីរមិនដូចគ្នា'; return; }
+      hash(v).then(function (h) { try { localStorage.setItem(KEY, h); localStorage.removeItem('appPinSkipped'); sessionStorage.setItem('appUnlocked', '1'); } catch (e) {} hide(); if (window.showToast) showToast('✅ បានកំណត់លេខកូដ'); });
+    }
+  }
+  function init() {
+    scr = document.getElementById('lockScr'); inp = document.getElementById('lkIn'); inp2 = document.getElementById('lkIn2'); err = document.getElementById('lkErr');
+    sub = document.getElementById('lkSub'); ok = document.getElementById('lkOk'); alt = document.getElementById('lkAlt'); forgot = document.getElementById('lkForgot');
+    ok.addEventListener('click', submit);
+    [inp, inp2].forEach(function (i) { i.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); }); });
+    alt.addEventListener('click', function () {
+      if (mode === 'enter') show('verify');
+      else if (mode === 'setup') { try { localStorage.setItem('appPinSkipped', '1'); } catch (e) {} hide(); }
+      else if (mode === 'verify' || mode === 'change') { if (unlocked()) hide(); else show('enter'); }
+    });
+    forgot.addEventListener('click', function () { alert('ភ្លេចលេខកូដ៖ លុបទិន្នន័យគេហទំព័រ (Website Data) របស់កម្មវិធីនេះក្នុង Safari/Settings រួចបើកម្តងទៀត ដើម្បីកំណត់លេខកូដថ្មី។ ទិន្នន័យកាលវិភាគនៅរក្សាទុកក្នុង Firebase មិនបាត់ទេ។'); });
+    // 🔒 button: no code yet → set one; otherwise lock the app now
+    document.getElementById('lockBtn').addEventListener('click', function () {
+      if (!stored()) { show('setup'); return; }
+      try { sessionStorage.removeItem('appUnlocked'); } catch (e) {} show('enter');
+    });
+    var s0 = stored();
+    if (s0 && !unlocked()) show('enter');
+    else if (!s0) { var skipped = ''; try { skipped = localStorage.getItem('appPinSkipped'); } catch (e) {} if (!skipped) show('setup'); }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
 </body>
