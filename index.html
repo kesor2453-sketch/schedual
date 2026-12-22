@@ -1729,7 +1729,7 @@ function payByClinicBox(counts, clinicDone, todayStr) {
       var doneLine = function (d, t) { return '<br><span style="color:#1d6fd1;">✅ ធ្វើហើយ ' + fmtUsd(d) + '</span> · <span style="color:#c2410c;">⏳ នៅ ' + fmtUsd(Math.max(0, t - d)) + '</span>'; };
       var doneDaysC = Object.keys(cd.days).length;
       return '<div class="stat"><div class="n">' + escapeHtml(c) + '</div><div class="l">' +
-        '<b>សរុប</b> ' + fmtBoth(pay + im) + doneLine(totDone, pay + im) + '<br>ប្រាក់ខែ ' + fmtBoth(pay) + doneLine(payDone, pay) + '<br>ចំណូល ' + fmtBoth(im) +
+        '<b>សរុប</b> ' + fmtBoth(pay + im) + doneLine(totDone, pay + im) + '<br>ប្រាក់ខែ ' + fmtBoth(pay) + '<br>ចំណូល ' + fmtBoth(im) +
         ((multi && cc) ? '<br><b>' + cc.total + ' ថ្ងៃ</b> : ' + escapeHtml(c) + ' (ព្រឹក ' + cc.day + ' | យប់ ' + cc.night + ')<br>' + hoursBreakdown(cc.h24, cc.dOnly, cc.nOnly) +
           '<br><b style="color:#1d6fd1;">✅ ធ្វើរួច ' + doneDaysC + ' ថ្ងៃ · ' + (cd.day + cd.night) + 'វេន នៃ ' + (cc.day + cc.night) + 'វេន · ព្រឹក ' + cd.day + ' | យប់ ' + cd.night + '</b>' +
           '<br><span style="color:#c2410c;">⏳ នៅ ' + Math.max(0, cc.total - doneDaysC) + ' ថ្ងៃ · ' + Math.max(0, cc.day + cc.night - cd.day - cd.night) + 'វេន · ព្រឹក ' + Math.max(0, cc.day - cd.day) + ' | យប់ ' + Math.max(0, cc.night - cd.night) + '</span>' +
