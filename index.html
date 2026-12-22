@@ -5421,7 +5421,8 @@ function showError(err) {
     return Promise.resolve('x' + h);
   }
   function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
-  function unlocked() { try { return sessionStorage.getItem('appUnlocked') === '1'; } catch (e) { return false; } }
+  var isUnlocked = false;   // memory only: every time the app is opened (or comes back from the background) the code is asked again
+  function unlocked() { return isUnlocked; }
   function show(m) {
     mode = m; err.textContent = ''; inp.value = ''; inp2.value = ''; inp2.style.display = 'none'; alt.style.display = 'none'; forgot.style.display = 'none'; inp.placeholder = '••••';
     if (m === 'enter') { sub.textContent = 'បញ្ចូលលេខកូដដើម្បីចូលប្រើ'; ok.textContent = 'បញ្ចូល'; forgot.style.display = ''; alt.textContent = 'ប្តូរលេខកូដ'; alt.style.display = ''; }
@@ -5437,12 +5438,12 @@ function showError(err) {
       hash(v).then(function (h) {
         if (h !== stored()) { wrong(); return; }
         if (mode === 'verify') { show('change'); return; }
-        try { sessionStorage.setItem('appUnlocked', '1'); } catch (e) {} hide();
+        isUnlocked = true; hide();
       });
     } else {
       if (!/^\d{4,8}$/.test(v)) { err.textContent = 'ត្រូវមាន ៤–៨ ខ្ទង់ជាលេខ'; return; }
       if (v !== inp2.value.trim()) { err.textContent = 'លេខកូដទាំងពីរមិនដូចគ្នា'; return; }
-      hash(v).then(function (h) { try { localStorage.setItem(KEY, h); localStorage.removeItem('appPinSkipped'); sessionStorage.setItem('appUnlocked', '1'); } catch (e) {} hide(); if (window.showToast) showToast('✅ បានកំណត់លេខកូដ'); });
+      hash(v).then(function (h) { try { localStorage.setItem(KEY, h); localStorage.removeItem('appPinSkipped'); } catch (e) {} isUnlocked = true; hide(); if (window.showToast) showToast('✅ បានកំណត់លេខកូដ'); });
     }
   }
   function init() {
@@ -5459,7 +5460,11 @@ function showError(err) {
     // 🔒 button: no code yet → set one; otherwise lock the app now
     document.getElementById('lockBtn').addEventListener('click', function () {
       if (!stored()) { show('setup'); return; }
-      try { sessionStorage.removeItem('appUnlocked'); } catch (e) {} show('enter');
+      isUnlocked = false; show('enter');
+    });
+    document.addEventListener('visibilitychange', function () {   // leaving the app locks it; coming back asks for the code
+      if (document.visibilityState === 'hidden') { if (stored()) isUnlocked = false; }
+      else if (stored() && !isUnlocked && !scr.classList.contains('show')) show('enter');
     });
     var s0 = stored();
     if (s0 && !unlocked()) show('enter');
