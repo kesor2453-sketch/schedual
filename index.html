@@ -644,6 +644,36 @@
   #lockScr .lk-k:disabled{opacity:.45;}
   #lockScr .lk-links{display:flex;justify-content:center;gap:22px;margin-top:16px;}
   #lockScr .lk-link{font-size:12.5px;color:rgba(255,255,255,.85);background:none;border:0;cursor:pointer;font-family:inherit;padding:6px 4px;text-decoration:none;border-bottom:1px dashed rgba(255,255,255,.5);}
+
+  /* ===== polish layer (v179): calmer cards, readable headers, compact tiles ===== */
+  :root{--pl-r:18px;--pl-sh:0 2px 12px rgba(20,35,70,.07);}
+  body{background:#eef2f8 !important;}
+  .card{border-radius:var(--pl-r) !important;box-shadow:var(--pl-sh) !important;border:1px solid #e3e9f3 !important;padding:14px !important;}
+  .panel>.card+.card,.panel>.card+div,.panel>div+.card{margin-top:12px !important;}
+  .month-nav{margin-bottom:10px !important;}
+  .month-nav .month-label{min-width:0 !important;flex:1;font-size:17px !important;}
+  .month-nav .left{flex:1;flex-wrap:nowrap !important;}
+  .month-nav button.nav-btn{width:44px;height:44px;border-radius:14px !important;font-size:20px;}
+  .col-name-input{width:100% !important;min-width:0 !important;box-sizing:border-box;text-align:center;font-size:12.5px !important;font-weight:700;padding:5px 2px !important;border:1px solid transparent !important;background:rgba(255,255,255,.75) !important;border-radius:9px !important;text-overflow:ellipsis;}
+  .col-name-input:focus{border-color:#2f6fe0 !important;outline:none;background:#fff !important;}
+  #incomeEntriesTable thead th{white-space:normal !important;font-size:11.5px !important;line-height:1.25;padding:8px 4px !important;vertical-align:middle;text-align:center;}
+  #incomeEntriesTable thead th:first-child{text-align:left;}
+  #incomeEntriesTable{table-layout:auto !important;} #incomeEntriesTable input[type=number],#incomeEntriesTable input[type=text]{min-width:0 !important;width:58px !important;}
+  #incomeEntriesTable thead th{min-width:64px;} #incomeEntriesTable thead th:first-child{min-width:92px;}
+  .tab-bar,.tabs{box-shadow:0 -4px 18px rgba(20,35,70,.10);}
+  .tab{border-radius:14px;}
+  .tab.active{background:#e4eeff;}
+  .stats-bar{border-radius:14px !important;padding:11px 14px !important;font-size:13.5px !important;}
+  .rxv-tabs{flex-wrap:nowrap !important;overflow-x:auto;scrollbar-width:none;margin:10px -2px 8px !important;padding:2px;}
+  .rxv-tabs::-webkit-scrollbar{display:none;}
+  .rxv-tabs button{white-space:nowrap;flex:none;padding:9px 14px !important;font-size:.85rem !important;}
+  .rxv-tiles{grid-template-columns:repeat(2,1fr) !important;gap:10px !important;margin-bottom:12px !important;}
+  .rxv-card{border-radius:var(--pl-r) !important;box-shadow:var(--pl-sh);padding:13px !important;}
+  .rxv-tile .v{font-size:1.45rem !important;}
+  .rxv-tile .k{font-size:.74rem !important;}
+  .rxv h1{font-size:1.1rem !important;}
+  .rxv-bars .row{margin:8px 0 !important;font-size:.88rem !important;}
+  .rxv-bars .track{height:20px !important;}
   .bell-btn{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid #d6dce6;background:#fff;font-size:19px;cursor:pointer;line-height:1;}
   .bell-btn:hover{background:var(--tint);}
   .bell-badge{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;border:2px solid #fff;box-sizing:content-box;}
@@ -3566,10 +3596,10 @@ function renderIncomeTable() {
   var html = '<thead><tr><th style="text-align:left;">កាលបរិច្ឆេទ</th>' +
     orderedClinics.map(function (c) {
       var cls = c === 'SPV' ? ' class="group-spv"' : (c === 'HMV' ? ' class="group-hmv"' : '');
-      return '<th' + cls + '>' + escapeHtml(c) + ' Consult</th><th' + cls + '>' + escapeHtml(c) + ' IPD</th>' +
+      return '<th' + cls + '>' + escapeHtml(c) + '<br>Consult</th><th' + cls + '>' + escapeHtml(c) + '<br>IPD</th>' +
         (c === 'SPV' ? '<th title="ចំនួន Prescription (SPV) ពី Prescriptions-by-doctor — សម្រាប់ប្រៀបធៀបតែប៉ុណ្ណោះ">💊 Rx</th>' : '');
     }).join('') +
-    '<th>ចំណូល Consult+IPD</th>' +
+    '<th>ចំណូល<br>Consult+IPD</th>' +
     '<th>ចំណូលវេន</th><th>សរុបថ្ងៃ</th></tr></thead><tbody>';
   var anyRow = false;
   var rates = getRatesForMonth(y, m);
