@@ -3535,7 +3535,8 @@ function renderIncomeTable() {
   for (var d = 1; d <= nDays; d++) {
     var dateStr = y + '-' + pad2(m) + '-' + pad2(d);
     var offDuty = !isWorkingDay(dateStr);
-    if (offDuty && !incomeEntryHasData(dateStr)) continue;   // off-duty days only listed when they carry imported/typed counts
+    var rxOff = offDuty ? (rxOwnerDay(dateStr) || 0) : 0;   // 💊 prescriptions written on a day that is not on my schedule
+    if (offDuty && !incomeEntryHasData(dateStr) && !rxOff) continue;   // off-duty days only listed when they carry imported/typed counts or 💊 Rx
     anyRow = true;
     var entry = incomeRowForDate(dateStr) || {};
     var entryByClinic = entry.byClinic || {};
@@ -3590,7 +3591,7 @@ function renderIncomeTable() {
         consultCell = '<div class="room-wrap">' + consultCell + slot + '</div>';
       }
       var ipdCell = works ? incomeNumberInput(dateStr, c, 'ipd', v.ipd) : '<span style="color:#c3c9d3;">—</span>';
-      return '<td>' + consultCell + '</td><td>' + ipdCell + '</td>' + (c === 'SPV' ? rxCompareCell(dateStr, entryByClinic, workedClinics.indexOf('SPV') !== -1) : '');
+      return '<td>' + consultCell + '</td><td>' + ipdCell + '</td>' + (c === 'SPV' ? rxCompareCell(dateStr, entryByClinic, workedClinics.indexOf('SPV') !== -1 || offDuty) : '');
     }).join('');
 
     var wkEnd = (dow === 0 || dow === 6);
