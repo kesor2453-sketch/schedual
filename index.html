@@ -3298,7 +3298,7 @@ function bindIncomeForm() {}
 function incomeEntryHasData(dateStr) {
   var r = incomeRowForDate(dateStr);
   if (!r || !r.byClinic) return false;
-  return Object.keys(r.byClinic).some(function (c) { var v = r.byClinic[c] || {}; return (v.consult || 0) > 0 || (v.ipd || 0) > 0; });
+  return Object.keys(r.byClinic).some(function (c) { var v = r.byClinic[c] || {}; return (v.consult || 0) > 0 || (v.ipd || 0) > 0 || (v.priv || 0) > 0; });
 }
 
 function incomeRowForDate(dateStr) {
@@ -3615,14 +3615,14 @@ function renderIncomeTable() {
   var orderedClinics = ['SPV', 'HMV'].filter(function (c) { return clinics.indexOf(c) !== -1; })
     .concat(clinics.filter(function (c) { return c !== 'SPV' && c !== 'HMV'; }).sort());
 
-  window.__rxSum = 0; var sumC = {}, sumI = {};
-  var colCount = 3 + orderedClinics.length * 2 + (orderedClinics.indexOf('SPV') !== -1 ? 1 : 0);
+  window.__rxSum = 0; var sumC = {}, sumI = {}, sumPriv = 0;
+  var colCount = 3 + orderedClinics.length * 2 + (orderedClinics.indexOf('SPV') !== -1 ? 2 : 0);
   loadRx();   // reference numbers (💊) come from Prescriptions-by-doctor
   var html = '<thead><tr><th style="text-align:left;">កាលបរិច្ឆេទ</th>' +
     orderedClinics.map(function (c) {
       var cls = c === 'SPV' ? ' class="group-spv"' : (c === 'HMV' ? ' class="group-hmv"' : '');
       return '<th' + cls + '>' + escapeHtml(c) + '<br>Consult</th><th' + cls + '>' + escapeHtml(c) + '<br>IPD</th>' +
-        (c === 'SPV' ? '<th title="ចំនួន Prescription (SPV) ពី Prescriptions-by-doctor — សម្រាប់ប្រៀបធៀបតែប៉ុណ្ណោះ">💊 Rx</th>' : '');
+        (c === 'SPV' ? '<th title="ចំនួន Prescription (SPV) ពី Prescriptions-by-doctor — សម្រាប់ប្រៀបធៀបតែប៉ុណ្ណោះ">💊 Rx</th><th class="group-spv" title="ចំនួនជំងឺឯកជន (IPD + OPD រួមក្នុងជួរតែមួយ) — កត់ត្រាតែប៉ុណ្ណោះ មិនបូកក្នុងប្រាក់">👤 ជំងឺឯកជន<br>IPD+OPD</th>' : '');
     }).join('') +
     '<th>ចំណូល<br>Consult+IPD</th>' +
     '<th>ចំណូលវេន</th><th>សរុបថ្ងៃ</th></tr></thead><tbody>';
@@ -3637,6 +3637,7 @@ function renderIncomeTable() {
     anyRow = true;
     var entry = incomeRowForDate(dateStr) || {};
     var entryByClinic = entry.byClinic || {};
+    sumPriv += ((entryByClinic.SPV || {}).priv || 0);
     orderedClinics.forEach(function (c) { var v0 = entryByClinic[c] || {}; sumC[c] = (sumC[c] || 0) + (v0.consult || 0); sumI[c] = (sumI[c] || 0) + (v0.ipd || 0); });
     var dow = new Date(y, m - 1, d).getDay();
     var consultIpdUsd = 0;
@@ -3689,7 +3690,7 @@ function renderIncomeTable() {
         consultCell = '<div class="room-wrap">' + consultCell + slot + '</div>';
       }
       var ipdCell = works ? incomeNumberInput(dateStr, c, 'ipd', v.ipd) : '<span style="color:#c3c9d3;">—</span>';
-      return '<td>' + consultCell + '</td><td>' + ipdCell + '</td>' + (c === 'SPV' ? rxCompareCell(dateStr, entryByClinic, workedClinics.indexOf('SPV') !== -1 || offDuty) : '');
+      return '<td>' + consultCell + '</td><td>' + ipdCell + '</td>' + (c === 'SPV' ? rxCompareCell(dateStr, entryByClinic, workedClinics.indexOf('SPV') !== -1 || offDuty) + '<td>' + (works ? incomeNumberInput(dateStr, 'SPV', 'priv', v.priv) : '<span style="color:#c3c9d3;">—</span>') + '</td>' : '');
     }).join('');
 
     var wkEnd = (dow === 0 || dow === 6);
@@ -3716,7 +3717,7 @@ function renderIncomeTable() {
         '<span style="cursor:pointer;color:var(--off);font-weight:700;" title="លុបចំនួនចាស់" onclick="clearExtraLegacyUsd(\'' + escapeAttr(c) + '\')">✕</span></div>';
     if ((Number(obj.ipd) || 0) > 0) legacy += '<div style="font-size:10.5px;color:var(--sub);margin-top:3px;">+ IPD ' + obj.ipd + ' (ចំនួនចាស់) ' +
         '<span style="cursor:pointer;color:var(--off);font-weight:700;" title="លុបចំនួនចាស់" onclick="updateIncomeExtra(\'' + escapeAttr(c) + '\',\'ipd\',0)">✕</span></div>';
-    return '<td colspan="2">' + extraNumberInput(c, 'consult', obj.consult) + legacy + '</td>' + (c === 'SPV' ? '<td></td>' : '');
+    return '<td colspan="2">' + extraNumberInput(c, 'consult', obj.consult) + legacy + '</td>' + (c === 'SPV' ? '<td></td><td></td>' : '');
   }).join('');
   html += '<tr style="background:#f7f8fb;">' +
     '<td class="date-cell" style="font-style:italic;color:var(--sub);">+ ចំនួន Consult ក្រៅ (១ = $1)</td>' +
@@ -3733,7 +3734,7 @@ function renderIncomeTable() {
       if (c === 'SPV') {
         var diff = (sumC.SPV || 0) - (window.__rxSum || 0);
         rxT = '<td style="text-align:center;color:#7c3aed;white-space:nowrap;">' + (hasRx ? (window.__rxSum || 0) : '…') +
-          ((hasRx && (sumC.SPV || 0) > 0) ? '<div style="font-size:10px;font-weight:600;color:' + (diff === 0 ? '#15803d' : '#c2410c') + ';">Consult ' + (sumC.SPV || 0) + (diff === 0 ? ' ✓' : ' (' + (diff > 0 ? '+' : '') + diff + ')') + '</div>' : '') + '</td>';
+          ((hasRx && (sumC.SPV || 0) > 0) ? '<div style="font-size:10px;font-weight:600;color:' + (diff === 0 ? '#15803d' : '#c2410c') + ';">Consult ' + (sumC.SPV || 0) + (diff === 0 ? ' ✓' : ' (' + (diff > 0 ? '+' : '') + diff + ')') + '</div>' : '') + '</td><td style="text-align:center;color:#0e7490;">' + sumPriv + '</td>';
       }
       return '<td style="text-align:center;">' + (sumC[c] || 0) + '</td><td style="text-align:center;">' + (sumI[c] || 0) + '</td>' + rxT;
     }).join('') + '<td></td><td></td><td></td></tr>';
@@ -4284,7 +4285,7 @@ function applyImport() {
     var row = incomeRowForDate(ds);
     if (!row) { row = { Date: ds, byClinic: {} }; STATE.incomeEntries.push(row); }
     if (!row.byClinic) row.byClinic = {};
-    row.byClinic.SPV = { consult: importPending.parsed[ds].consult, ipd: importPending.parsed[ds].ipd };
+    row.byClinic.SPV = { consult: importPending.parsed[ds].consult, ipd: importPending.parsed[ds].ipd, priv: (row.byClinic.SPV || {}).priv || 0 };
   });
   var first = dates.sort()[0];
   persistIncomeState();
