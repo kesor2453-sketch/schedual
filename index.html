@@ -712,6 +712,12 @@
   .nd-chip.sh{background:#fff1f1;color:#c0392b;border-color:#f1c6c1;}
   .nd-chip.ov{background:#fff7e6;color:#b45309;border-color:#f3d9a8;}
   .nd-hint{font-size:11.5px;color:#7a8497;margin-top:8px;line-height:1.5;}
+
+  /* embedded income-expense tracker (v186) */
+  .exp-bar{display:flex;align-items:center;gap:8px;margin:2px 0 8px;font-size:15px;}
+  .exp-bar .eb{text-decoration:none;display:inline-flex;align-items:center;border:1px solid #d6dce6;background:#fff;color:#1f2a44;border-radius:12px;padding:9px 13px;font:600 13px inherit;font-family:inherit;cursor:pointer;}
+  #expFrame{width:100%;height:calc(100vh - var(--hdrH,150px) - 130px);min-height:480px;border:1px solid #e3e9f3;border-radius:16px;background:#fff;box-shadow:0 2px 12px rgba(20,35,70,.07);}
+  .exp-note{font-size:12px;color:#5b6679;margin:8px 2px 0;line-height:1.5;}
   .bell-btn{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid #d6dce6;background:#fff;font-size:19px;cursor:pointer;line-height:1;}
   .bell-btn:hover{background:var(--tint);}
   .bell-badge{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;border:2px solid #fff;box-sizing:content-box;}
@@ -839,6 +845,7 @@
       <div class="tab" data-panel="panel-scan"><span class="tab-ic">🕘</span><span>ស្កេន SPV</span></div>
       <div class="tab" data-panel="panel-duty"><span class="tab-ic">⏱</span><span>ថ្ងៃយាម</span></div>
       <div class="tab" data-panel="panel-rx"><span class="tab-ic">💊</span><span>Consult</span></div>
+      <div class="tab" data-panel="panel-exp"><span class="tab-ic">💸</span><span>ចំណូលចំណាយ</span></div>
       <div class="tab" data-panel="panel-history"><span class="tab-ic">🏥</span><span>លុយធ្វើការគ្លីនិកសរុប</span></div>
     </div>
   </header>
@@ -1024,6 +1031,12 @@
       </div></div>
       <div style="overflow-x:auto;" id="scanWrap"></div>
     </div>
+  </div>
+
+  <div class="panel" id="panel-exp">
+    <div class="exp-bar"><b>💸 សៀវភៅចំណូលចំណាយ</b><span style="flex:1"></span><button type="button" class="eb" id="expReload">↻</button><a class="eb" id="expOpen" href="https://kesor2453-sketch.github.io/income-expense-tracker-/" target="_blank" rel="noopener">↗ បើកទំព័រពេញ</a></div>
+    <iframe id="expFrame" title="សៀវភៅចំណូលចំណាយ" allow="clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
+    <div class="exp-note">ទិន្នន័យដូចគ្នានឹងគេហទំព័រ «សៀវភៅចំណូលចំណាយ» (ប្រើទិន្នន័យតែមួយ) — វាយនៅទីនេះ ឬនៅគេហទំព័រនោះ ក៏បានដូចគ្នា។</div>
   </div>
 
   <div class="panel" id="panel-rx">
@@ -1662,6 +1675,7 @@ function bindTabs() {
       if (t.dataset.panel === 'panel-duty') renderDutyAll();
       if (t.dataset.panel === 'panel-scan') renderScanSPV();
       if (t.dataset.panel === 'panel-rx') renderRxPanel();
+      if (t.dataset.panel === 'panel-exp') { var ef = document.getElementById('expFrame'); if (!ef.getAttribute('src')) ef.src = document.getElementById('expOpen').href; }
       if (t.dataset.panel === 'panel-doctors') renderDoctors();
       if (t.dataset.panel === 'panel-doctors') loadPayroll();
       if (t.dataset.panel === 'panel-income') renderIncome();
@@ -1680,6 +1694,7 @@ function bindMonthNav() {
     STATE.year = Number(parts[0]); STATE.month = Number(parts[1]);
     refreshAllMonthViews();
   });
+  document.getElementById('expReload').addEventListener('click', function () { var f = document.getElementById('expFrame'); f.src = document.getElementById('expOpen').href; });
   document.getElementById('prevMonthPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('prevMonthDocPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('printSchedBtn').addEventListener('click', openPrintWho);
@@ -5479,6 +5494,7 @@ function showError(err) {
   try {
     var saved = JSON.parse(localStorage.getItem('tabOrder') || '[]');
     saved.forEach(function (id) { var t = box.querySelector('.tab[data-panel="' + id + '"]'); if (t) box.appendChild(t); });
+    if (saved.length) [].slice.call(box.querySelectorAll('.tab')).forEach(function (t) { if (saved.indexOf(t.dataset.panel) === -1) box.insertBefore(t, box.querySelector('.tab[data-panel="panel-history"]')); });   // tabs added later keep a sensible place
   } catch (e) {}
   var drag = null, timer = null, suppress = false, sx = 0, sy = 0;
   function save() { try { localStorage.setItem('tabOrder', JSON.stringify([].map.call(box.querySelectorAll('.tab'), function (t) { return t.dataset.panel; }))); } catch (e) {} }
