@@ -5520,7 +5520,7 @@ function showError(err) {
   function dayCount(dateStr, mk) {
     var row = rowForDate(dateStr), seen = {}, n = 0; if (!row) return 0;
     STATE.slotColumns.forEach(function (c) {
-      if (c.clinic !== 'SPV' || c.period !== 'DAY' || !columnActiveInMonth(c, mk)) return;
+      if (c.clinic !== 'SPV' || !columnActiveInMonth(c, mk)) return;   // SPV day + night, not HMV
       var v = String(row[c.field] || '').trim().toLowerCase(); if (v && !seen[v]) { seen[v] = 1; n++; }
     });
     return n;
@@ -5545,7 +5545,7 @@ function showError(err) {
     var t = !set ? '👥 កំណត់ចំនួនគ្រូពេទ្យប្រចាំថ្ងៃ' : (sh.length ? '👥 ខ្វះគ្រូពេទ្យ <b style="color:#c0392b;">' + sh.length + ' ថ្ងៃ</b> · គ្រប់ ' + ok : '👥 <b style="color:#15803d;">គ្រប់គ្រូពេទ្យគ្រប់ថ្ងៃ ✓</b> (' + ok + ' ថ្ងៃ)');
     bar.innerHTML = '<span class="sb-t">' + t + '</span><span class="sb-a">' + (on ? 'លាក់ ▲' : 'លម្អិត ▼') + '</span>';
     if (!on) return;
-    var h = '<div class="nd-t">ត្រូវការគ្រូពេទ្យយាមថ្ងៃ (SPV) ប៉ុន្មាននាក់ ក្នុង ១ ថ្ងៃ — ខែនេះ</div><div class="nd-wk">';
+    var h = '<div class="nd-t">ត្រូវការគ្រូពេទ្យ SPV (ថ្ងៃ+យប់) ប៉ុន្មាននាក់ ក្នុង ១ ថ្ងៃ — ខែនេះ</div><div class="nd-wk">';
     ORDER.forEach(function (w) {
       var v = need ? need[w] : null, p = per[w];
       h += '<div class="nd-d' + (w === 0 || w === 6 ? ' we' : '') + '"><div class="dn">' + KM_DOW[w] + '</div><div class="nv">' + (v == null ? '–' : v) + '</div>' +
@@ -5559,7 +5559,7 @@ function showError(err) {
       ov.forEach(function (x) { h += '<span class="nd-chip ov">' + x.d + '/' + pad2(m) + ' ' + KM_DOW[x.dow] + ' · មាន ' + x.c + '/' + x.nd + ' (លើស ' + (x.c - x.nd) + ')</span>'; });
       h += '</div>';
     } else h += '<div class="nd-hint">ចុច + ក្នុងថ្ងៃនីមួយៗ ដើម្បីកំណត់ចំនួនគ្រូពេទ្យដែលត្រូវការ។</div>';
-    h += '<div class="nd-hint">រាប់គ្រូពេទ្យផ្សេងគ្នាក្នុងជួរ SPV វេនថ្ងៃ (SPV ១/២/៣…)។ ចំនួនដែលកំណត់នឹងបន្តទៅខែបន្ទាប់ដោយស្វ័យប្រវត្តិ ហើយកែបានតាមខែនីមួយៗ។</div>';
+    h += '<div class="nd-hint">រាប់គ្រូពេទ្យផ្សេងគ្នាក្នុងជួរ SPV ទាំងវេនថ្ងៃ (SPV ១/២/៣…) និងវេនយប់ (មិនរាប់ HMV)។ អ្នកម្នាក់យាម ២៤ម៉ោង រាប់ម្តង។ ចំនួនដែលកំណត់នឹងបន្តទៅខែបន្ទាប់ដោយស្វ័យប្រវត្តិ ហើយកែបានតាមខែនីមួយៗ។</div>';
     pan.innerHTML = h;
   };
   document.getElementById('needBar').addEventListener('click', function () { try { localStorage.setItem('needShow', show() ? '0' : '1'); } catch (e) {} renderStaffNeed(); });
