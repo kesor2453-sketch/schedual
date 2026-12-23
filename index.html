@@ -706,6 +706,7 @@
   .nd-d .st{display:flex;justify-content:center;gap:3px;}
   .nd-d .st button{width:24px;height:26px;border:1px solid #cdd6e6;background:#fff;border-radius:8px;font-size:15px;line-height:1;cursor:pointer;padding:0;}
   .nd-d .ok{font-size:10.5px;color:#5b6679;margin-top:3px;}
+  .nd-sec{font-size:12.5px;font-weight:700;color:#3a4558;margin:4px 0 5px;}
   .nd-sum{font-size:13px;line-height:1.6;margin-bottom:6px;}
   .nd-list{display:flex;flex-wrap:wrap;gap:6px;}
   .nd-chip{border-radius:10px;padding:4px 9px;font-size:12px;font-weight:600;border:1px solid;}
@@ -5523,59 +5524,72 @@ function showError(err) {
 
 
 
-// ---------- staffing need per weekday: how many SPV day doctors each weekday needs, per month; shows which days are short ----------
+// ---------- staffing need per weekday: how many SPV doctors each weekday needs (day shift and night shift separately), per month ----------
 (function () {
-  var KM_DOW = ['អា', 'ច', 'អ', 'ព', 'ព្រ', 'សុ', 'សៅ'], ORDER = [1, 2, 3, 4, 5, 6, 0];
+  var KM_DOW = ['អា', 'ច', 'អ', 'ព', 'ព្រ', 'សុ', 'សៅ'], ORDER = [1, 2, 3, 4, 5, 6, 0], PER = [['d', '☀️ ថ្ងៃ', 'DAY'], ['n', '🌙 យប់', 'NIGHT']];
   function show() { try { return localStorage.getItem('needShow') === '1'; } catch (e) { return false; } }
+  function norm(v) { if (!v) return null; if (Array.isArray(v)) return { d: v, n: [null, null, null, null, null, null, null] }; return { d: v.d || [], n: v.n || [] }; }   // older single-count format = day count
   function needFor(mk) {   // exact month, else carry forward the latest earlier month
     var all = STATE.staffNeed || {};
-    if (all[mk]) return all[mk];
+    if (all[mk]) return norm(all[mk]);
     var ks = Object.keys(all).filter(function (k) { return k < mk; }).sort();
-    return ks.length ? all[ks[ks.length - 1]] : null;
+    return ks.length ? norm(all[ks[ks.length - 1]]) : null;
   }
-  function dayCount(dateStr, mk) {
+  function countFor(dateStr, mk, period) {
     var row = rowForDate(dateStr), seen = {}, n = 0; if (!row) return 0;
     STATE.slotColumns.forEach(function (c) {
-      if (c.clinic !== 'SPV' || !columnActiveInMonth(c, mk)) return;   // SPV day + night, not HMV
+      if (c.clinic !== 'SPV' || c.period !== period || !columnActiveInMonth(c, mk)) return;
       var v = String(row[c.field] || '').trim().toLowerCase(); if (v && !seen[v]) { seen[v] = 1; n++; }
     });
     return n;
   }
-  window.setStaffNeed = function (dow, delta) {
-    var mk = monthKey(STATE.year, STATE.month), cur = needFor(mk) || [null, null, null, null, null, null, null];
-    var arr = cur.slice(); var v = (arr[dow] == null ? 2 : arr[dow]) + delta; arr[dow] = Math.max(0, Math.min(9, v));
-    if (!STATE.staffNeed) STATE.staffNeed = {}; STATE.staffNeed[mk] = arr;
+  window.setStaffNeed = function (key, dow, delta) {
+    var mk = monthKey(STATE.year, STATE.month), cur = needFor(mk) || { d: [], n: [] };
+    var o = { d: (cur.d || []).slice(), n: (cur.n || []).slice() };
+    var v = (o[key][dow] == null ? 2 : o[key][dow]) + delta; o[key][dow] = Math.max(0, Math.min(9, v));
+    if (!STATE.staffNeed) STATE.staffNeed = {}; STATE.staffNeed[mk] = o;
     persistRemoteState(); renderStaffNeed();
   };
   window.renderStaffNeed = function () {
     var bar = document.getElementById('needBar'), pan = document.getElementById('needPanel'); if (!bar || !pan) return;
     var y = STATE.year, m = STATE.month, mk = monthKey(y, m), need = needFor(mk), n = daysInMonth(y, m), on = show();
-    var ok = 0, sh = [], ov = [], per = {}, set = false;
-    if (need) for (var d = 1; d <= n; d++) {
-      var ds = y + '-' + pad2(m) + '-' + pad2(d), dow = new Date(y, m - 1, d).getDay(), nd = need[dow];
-      if (nd == null) continue; set = true;
-      var c = dayCount(ds, mk); per[dow] = per[dow] || { t: 0, ok: 0 }; per[dow].t++;
-      if (c < nd) sh.push({ d: d, dow: dow, c: c, nd: nd }); else { if (c > nd) ov.push({ d: d, dow: dow, c: c, nd: nd }); ok++; per[dow].ok++; }
-    }
+    var res = { d: { sh: [], ov: [], ok: 0, per: {} }, n: { sh: [], ov: [], ok: 0, per: {} } }, set = false;
+    PER.forEach(function (pp) {
+      var k = pp[0], r = res[k]; if (!need) return;
+      for (var d = 1; d <= n; d++) {
+        var ds = y + '-' + pad2(m) + '-' + pad2(d), dow = new Date(y, m - 1, d).getDay(), nd = need[k][dow];
+        if (nd == null) continue; set = true;
+        var c = countFor(ds, mk, pp[2]); r.per[dow] = r.per[dow] || { t: 0, ok: 0 }; r.per[dow].t++;
+        var it = { d: d, dow: dow, c: c, nd: nd, ic: pp[1].slice(0, 2) };
+        if (c < nd) r.sh.push(it); else { if (c > nd) r.ov.push(it); r.ok++; r.per[dow].ok++; }
+      }
+    });
+    var shT = res.d.sh.length + res.n.sh.length;
     bar.setAttribute('aria-expanded', on ? 'true' : 'false'); pan.classList.toggle('show', on);
-    var t = !set ? '👥 កំណត់ចំនួនគ្រូពេទ្យប្រចាំថ្ងៃ' : (sh.length ? '👥 ខ្វះគ្រូពេទ្យ <b style="color:#c0392b;">' + sh.length + ' ថ្ងៃ</b> · គ្រប់ ' + ok : '👥 <b style="color:#15803d;">គ្រប់គ្រូពេទ្យគ្រប់ថ្ងៃ ✓</b> (' + ok + ' ថ្ងៃ)');
+    var t = !set ? '👥 កំណត់ចំនួនគ្រូពេទ្យប្រចាំថ្ងៃ' : (shT ? '👥 ខ្វះគ្រូពេទ្យ៖ ☀️ <b style="color:#c0392b;">' + res.d.sh.length + '</b> · 🌙 <b style="color:#c0392b;">' + res.n.sh.length + '</b> វេន' : '👥 <b style="color:#15803d;">គ្រប់គ្រូពេទ្យទាំងថ្ងៃទាំងយប់ ✓</b>');
     bar.innerHTML = '<span class="sb-t">' + t + '</span><span class="sb-a">' + (on ? 'លាក់ ▲' : 'លម្អិត ▼') + '</span>';
     if (!on) return;
-    var h = '<div class="nd-t">ត្រូវការគ្រូពេទ្យ SPV (ថ្ងៃ+យប់) ប៉ុន្មាននាក់ ក្នុង ១ ថ្ងៃ — ខែនេះ</div><div class="nd-wk">';
-    ORDER.forEach(function (w) {
-      var v = need ? need[w] : null, p = per[w];
-      h += '<div class="nd-d' + (w === 0 || w === 6 ? ' we' : '') + '"><div class="dn">' + KM_DOW[w] + '</div><div class="nv">' + (v == null ? '–' : v) + '</div>' +
-        '<div class="st"><button type="button" onclick="setStaffNeed(' + w + ',-1)">−</button><button type="button" onclick="setStaffNeed(' + w + ',1)">+</button></div>' +
-        '<div class="ok">' + (p ? (p.ok === p.t ? '✓ ' : '⚠ ') + p.ok + '/' + p.t : '&nbsp;') + '</div></div>';
-    });
-    h += '</div>';
-    if (set) {
-      h += '<div class="nd-sum">✅ គ្រប់ <b>' + (ok - ov.length) + '</b> ថ្ងៃ' + (ov.length ? ' · ➕ លើស <b>' + ov.length + '</b>' : '') + ' · ⚠ ខ្វះ <b>' + sh.length + '</b> ថ្ងៃ (នៃ ' + n + ' ថ្ងៃ)</div><div class="nd-list">';
-      sh.forEach(function (x) { h += '<span class="nd-chip sh">' + x.d + '/' + pad2(m) + ' ' + KM_DOW[x.dow] + ' · មាន ' + x.c + '/' + x.nd + ' (ខ្វះ ' + (x.nd - x.c) + ')</span>'; });
-      ov.forEach(function (x) { h += '<span class="nd-chip ov">' + x.d + '/' + pad2(m) + ' ' + KM_DOW[x.dow] + ' · មាន ' + x.c + '/' + x.nd + ' (លើស ' + (x.c - x.nd) + ')</span>'; });
+    var h = '<div class="nd-t">ត្រូវការគ្រូពេទ្យ SPV ប៉ុន្មាននាក់ — ខែនេះ (ព្រឹក/ថ្ងៃ និង យប់ ខុសគ្នា)</div>';
+    PER.forEach(function (pp) {
+      var k = pp[0], r = res[k];
+      h += '<div class="nd-sec">' + pp[1] + '</div><div class="nd-wk">';
+      ORDER.forEach(function (w) {
+        var v = need ? need[k][w] : null, p = r.per[w];
+        h += '<div class="nd-d' + (w === 0 || w === 6 ? ' we' : '') + '"><div class="dn">' + KM_DOW[w] + '</div><div class="nv">' + (v == null ? '–' : v) + '</div>' +
+          '<div class="st"><button type="button" onclick="setStaffNeed(\'' + k + '\',' + w + ',-1)">−</button><button type="button" onclick="setStaffNeed(\'' + k + '\',' + w + ',1)">+</button></div>' +
+          '<div class="ok">' + (p ? (p.ok === p.t ? '✓ ' : '⚠ ') + p.ok + '/' + p.t : '&nbsp;') + '</div></div>';
+      });
       h += '</div>';
-    } else h += '<div class="nd-hint">ចុច + ក្នុងថ្ងៃនីមួយៗ ដើម្បីកំណត់ចំនួនគ្រូពេទ្យដែលត្រូវការ។</div>';
-    h += '<div class="nd-hint">រាប់គ្រូពេទ្យផ្សេងគ្នាក្នុងជួរ SPV ទាំងវេនថ្ងៃ (SPV ១/២/៣…) និងវេនយប់ (មិនរាប់ HMV)។ អ្នកម្នាក់យាម ២៤ម៉ោង រាប់ម្តង។ ចំនួនដែលកំណត់នឹងបន្តទៅខែបន្ទាប់ដោយស្វ័យប្រវត្តិ ហើយកែបានតាមខែនីមួយៗ។</div>';
+    });
+    if (set) {
+      h += '<div class="nd-sum">⚠ ខ្វះ៖ ☀️ ថ្ងៃ <b>' + res.d.sh.length + '</b> ថ្ងៃ · 🌙 យប់ <b>' + res.n.sh.length + '</b> ថ្ងៃ (នៃ ' + n + ' ថ្ងៃ)' + ((res.d.ov.length + res.n.ov.length) ? ' · ➕ លើស ' + (res.d.ov.length + res.n.ov.length) : '') + '</div><div class="nd-list">';
+      [res.d, res.n].forEach(function (r) {
+        r.sh.forEach(function (x) { h += '<span class="nd-chip sh">' + x.ic + ' ' + x.d + '/' + pad2(m) + ' ' + KM_DOW[x.dow] + ' · មាន ' + x.c + '/' + x.nd + ' (ខ្វះ ' + (x.nd - x.c) + ')</span>'; });
+        r.ov.forEach(function (x) { h += '<span class="nd-chip ov">' + x.ic + ' ' + x.d + '/' + pad2(m) + ' ' + KM_DOW[x.dow] + ' · មាន ' + x.c + '/' + x.nd + ' (លើស ' + (x.c - x.nd) + ')</span>'; });
+      });
+      h += '</div>';
+    } else h += '<div class="nd-hint">ចុច + ដើម្បីកំណត់ចំនួនដែលត្រូវការ ក្នុងថ្ងៃនីមួយៗ (ថ្ងៃ និង យប់ ដាច់ពីគ្នា)។</div>';
+    h += '<div class="nd-hint">☀️ រាប់គ្រូពេទ្យផ្សេងគ្នាក្នុងជួរ SPV វេនថ្ងៃ (SPV ១/២/៣…) · 🌙 រាប់ក្នុងជួរ SPV យប់ · មិនរាប់ HMV។ ចំនួនបន្តទៅខែបន្ទាប់ដោយស្វ័យប្រវត្តិ ហើយកែបានតាមខែនីមួយៗ។</div>';
     pan.innerHTML = h;
   };
   document.getElementById('needBar').addEventListener('click', function () { try { localStorage.setItem('needShow', show() ? '0' : '1'); } catch (e) {} renderStaffNeed(); });
