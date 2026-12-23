@@ -693,6 +693,25 @@
   .dv-act{display:flex;gap:8px;flex-wrap:wrap;}
   .dv-act button{border:1px solid #d6dce6;background:#fff;border-radius:11px;padding:8px 12px;font-size:12.5px;cursor:pointer;font-family:inherit;}
   .dv-act button.dng{color:#c0392b;border-color:#f1c6c1;}
+
+  /* staffing need per weekday (v184) */
+  .need-panel{flex:1 1 100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;display:none;border:1px solid #c9d4ea;background:#fff;border-radius:14px;padding:12px;box-shadow:0 1px 4px rgba(20,30,60,.08);}
+  .need-panel.show{display:block;}
+  .nd-t{font-weight:700;font-size:13px;margin:0 0 8px;color:#1f2a44;}
+  .nd-wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:10px;}
+  .nd-d{border:1px solid #e1e7f2;border-radius:12px;padding:6px 2px;text-align:center;background:#f8faff;}
+  .nd-d.we{background:#fff3f3;}
+  .nd-d .dn{font-size:11.5px;font-weight:700;color:#3a4558;}
+  .nd-d .nv{font-size:18px;font-weight:800;margin:2px 0;color:#1d6fd1;}
+  .nd-d .st{display:flex;justify-content:center;gap:3px;}
+  .nd-d .st button{width:24px;height:26px;border:1px solid #cdd6e6;background:#fff;border-radius:8px;font-size:15px;line-height:1;cursor:pointer;padding:0;}
+  .nd-d .ok{font-size:10.5px;color:#5b6679;margin-top:3px;}
+  .nd-sum{font-size:13px;line-height:1.6;margin-bottom:6px;}
+  .nd-list{display:flex;flex-wrap:wrap;gap:6px;}
+  .nd-chip{border-radius:10px;padding:4px 9px;font-size:12px;font-weight:600;border:1px solid;}
+  .nd-chip.sh{background:#fff1f1;color:#c0392b;border-color:#f1c6c1;}
+  .nd-chip.ov{background:#fff7e6;color:#b45309;border-color:#f3d9a8;}
+  .nd-hint{font-size:11.5px;color:#7a8497;margin-top:8px;line-height:1.5;}
   .bell-btn{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid #d6dce6;background:#fff;font-size:19px;cursor:pointer;line-height:1;}
   .bell-btn:hover{background:var(--tint);}
   .bell-badge{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;border:2px solid #fff;box-sizing:content-box;}
@@ -838,6 +857,8 @@
       <div class="top-row" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;margin-bottom:12px;">
         <div class="sync-chip" id="spvSyncStatus" style="display:none;"></div>
         <span id="clinicToggleWrap"></span>
+        <button type="button" id="needBar" class="stats-bar" aria-expanded="false"></button>
+        <div id="needPanel" class="need-panel"></div>
         <button type="button" id="statsBar" class="stats-bar" aria-expanded="false"></button>
         <div class="stat-row" id="scheduleStatsWrap" style="display:contents;"></div>
       </div>
@@ -1124,6 +1145,7 @@ var KHR_PER_USD = 4000;
 var INCOME_RATES_DEFAULT = { SPV: { consult: 5, ipd: 20 }, HMV: { consult: 5, ipd: 20 } };
 
 var STATE = {
+  staffNeed: {},
   doctors: [],
   scheduleAll: [],
   historyAll: [],
@@ -1256,7 +1278,7 @@ function activeClinicsForMonth(y, m) {
 function persistRemoteState() {
   setDoc(scheduleDocRef, {
     doctors: STATE.doctors, scheduleAll: STATE.scheduleAll, historyAll: STATE.historyAll,
-    slotColumns: STATE.slotColumns, offLabel: STATE.offLabel
+    slotColumns: STATE.slotColumns, offLabel: STATE.offLabel, staffNeed: STATE.staffNeed || {}
   }).catch(function (err) {
     showToast('⚠ មិនអាចផ្ញើទៅ Firestore បានទេ៖ ' + err.message);
   });
@@ -1491,6 +1513,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!('activeUntil' in c)) c.activeUntil = null;
       });
       STATE.offLabel = data.offLabel || 'ឈប់សម្រាក';
+      STATE.staffNeed = data.staffNeed || {};
     } else if (!firstSnapshotHandled) {
       // Brand new Firestore doc — seed default doctors + schedule columns once.
       STATE.doctors = seedDefaultDoctors();
@@ -2175,6 +2198,7 @@ function renderSchedule() {
 
   window.__statsSum = { duty: myDutyDayCount, n: nDays, done: doneDays };
   if (typeof updateStatsBar === 'function') updateStatsBar();
+  if (window.renderStaffNeed) renderStaffNeed();
   var banner = document.getElementById('clashBanner');
   if (allClashDays.length) {
     banner.textContent = '⚠ ប៉ះទង្គិចវេនត្រូវបានរកឃើញនៅថ្ងៃ: ' + allClashDays.map(function (s) { return s.slice(8); }).join(', ');
@@ -5481,6 +5505,65 @@ function showError(err) {
   box.addEventListener('contextmenu', function (e) { if (drag || timer) e.preventDefault(); });
 })();
 
+
+
+// ---------- staffing need per weekday: how many SPV day doctors each weekday needs, per month; shows which days are short ----------
+(function () {
+  var KM_DOW = ['អា', 'ច', 'អ', 'ព', 'ព្រ', 'សុ', 'សៅ'], ORDER = [1, 2, 3, 4, 5, 6, 0];
+  function show() { try { return localStorage.getItem('needShow') === '1'; } catch (e) { return false; } }
+  function needFor(mk) {   // exact month, else carry forward the latest earlier month
+    var all = STATE.staffNeed || {};
+    if (all[mk]) return all[mk];
+    var ks = Object.keys(all).filter(function (k) { return k < mk; }).sort();
+    return ks.length ? all[ks[ks.length - 1]] : null;
+  }
+  function dayCount(dateStr, mk) {
+    var row = rowForDate(dateStr), seen = {}, n = 0; if (!row) return 0;
+    STATE.slotColumns.forEach(function (c) {
+      if (c.clinic !== 'SPV' || c.period !== 'DAY' || !columnActiveInMonth(c, mk)) return;
+      var v = String(row[c.field] || '').trim().toLowerCase(); if (v && !seen[v]) { seen[v] = 1; n++; }
+    });
+    return n;
+  }
+  window.setStaffNeed = function (dow, delta) {
+    var mk = monthKey(STATE.year, STATE.month), cur = needFor(mk) || [null, null, null, null, null, null, null];
+    var arr = cur.slice(); var v = (arr[dow] == null ? 2 : arr[dow]) + delta; arr[dow] = Math.max(0, Math.min(9, v));
+    if (!STATE.staffNeed) STATE.staffNeed = {}; STATE.staffNeed[mk] = arr;
+    persistRemoteState(); renderStaffNeed();
+  };
+  window.renderStaffNeed = function () {
+    var bar = document.getElementById('needBar'), pan = document.getElementById('needPanel'); if (!bar || !pan) return;
+    var y = STATE.year, m = STATE.month, mk = monthKey(y, m), need = needFor(mk), n = daysInMonth(y, m), on = show();
+    var ok = 0, sh = [], ov = [], per = {}, set = false;
+    if (need) for (var d = 1; d <= n; d++) {
+      var ds = y + '-' + pad2(m) + '-' + pad2(d), dow = new Date(y, m - 1, d).getDay(), nd = need[dow];
+      if (nd == null) continue; set = true;
+      var c = dayCount(ds, mk); per[dow] = per[dow] || { t: 0, ok: 0 }; per[dow].t++;
+      if (c < nd) sh.push({ d: d, dow: dow, c: c, nd: nd }); else { if (c > nd) ov.push({ d: d, dow: dow, c: c, nd: nd }); ok++; per[dow].ok++; }
+    }
+    bar.setAttribute('aria-expanded', on ? 'true' : 'false'); pan.classList.toggle('show', on);
+    var t = !set ? '👥 កំណត់ចំនួនគ្រូពេទ្យប្រចាំថ្ងៃ' : (sh.length ? '👥 ខ្វះគ្រូពេទ្យ <b style="color:#c0392b;">' + sh.length + ' ថ្ងៃ</b> · គ្រប់ ' + ok : '👥 <b style="color:#15803d;">គ្រប់គ្រូពេទ្យគ្រប់ថ្ងៃ ✓</b> (' + ok + ' ថ្ងៃ)');
+    bar.innerHTML = '<span class="sb-t">' + t + '</span><span class="sb-a">' + (on ? 'លាក់ ▲' : 'លម្អិត ▼') + '</span>';
+    if (!on) return;
+    var h = '<div class="nd-t">ត្រូវការគ្រូពេទ្យយាមថ្ងៃ (SPV) ប៉ុន្មាននាក់ ក្នុង ១ ថ្ងៃ — ខែនេះ</div><div class="nd-wk">';
+    ORDER.forEach(function (w) {
+      var v = need ? need[w] : null, p = per[w];
+      h += '<div class="nd-d' + (w === 0 || w === 6 ? ' we' : '') + '"><div class="dn">' + KM_DOW[w] + '</div><div class="nv">' + (v == null ? '–' : v) + '</div>' +
+        '<div class="st"><button type="button" onclick="setStaffNeed(' + w + ',-1)">−</button><button type="button" onclick="setStaffNeed(' + w + ',1)">+</button></div>' +
+        '<div class="ok">' + (p ? (p.ok === p.t ? '✓ ' : '⚠ ') + p.ok + '/' + p.t : '&nbsp;') + '</div></div>';
+    });
+    h += '</div>';
+    if (set) {
+      h += '<div class="nd-sum">✅ គ្រប់ <b>' + (ok - ov.length) + '</b> ថ្ងៃ' + (ov.length ? ' · ➕ លើស <b>' + ov.length + '</b>' : '') + ' · ⚠ ខ្វះ <b>' + sh.length + '</b> ថ្ងៃ (នៃ ' + n + ' ថ្ងៃ)</div><div class="nd-list">';
+      sh.forEach(function (x) { h += '<span class="nd-chip sh">' + x.d + '/' + pad2(m) + ' ' + KM_DOW[x.dow] + ' · មាន ' + x.c + '/' + x.nd + ' (ខ្វះ ' + (x.nd - x.c) + ')</span>'; });
+      ov.forEach(function (x) { h += '<span class="nd-chip ov">' + x.d + '/' + pad2(m) + ' ' + KM_DOW[x.dow] + ' · មាន ' + x.c + '/' + x.nd + ' (លើស ' + (x.c - x.nd) + ')</span>'; });
+      h += '</div>';
+    } else h += '<div class="nd-hint">ចុច + ក្នុងថ្ងៃនីមួយៗ ដើម្បីកំណត់ចំនួនគ្រូពេទ្យដែលត្រូវការ។</div>';
+    h += '<div class="nd-hint">រាប់គ្រូពេទ្យផ្សេងគ្នាក្នុងជួរ SPV វេនថ្ងៃ (SPV ១/២/៣…)។ ចំនួនដែលកំណត់នឹងបន្តទៅខែបន្ទាប់ដោយស្វ័យប្រវត្តិ ហើយកែបានតាមខែនីមួយៗ។</div>';
+    pan.innerHTML = h;
+  };
+  document.getElementById('needBar').addEventListener('click', function () { try { localStorage.setItem('needShow', show() ? '0' : '1'); } catch (e) {} renderStaffNeed(); });
+})();
 
 // ---------- devices: remember which devices have opened the app, view them, optionally trust a device (no code asked) ----------
 (function () {
