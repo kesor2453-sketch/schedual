@@ -674,6 +674,25 @@
   .rxv h1{font-size:1.1rem !important;}
   .rxv-bars .row{margin:8px 0 !important;font-size:.88rem !important;}
   .rxv-bars .track{height:20px !important;}
+
+  /* devices panel (v180) */
+  #devScr{position:fixed;inset:0;z-index:99990;display:none;align-items:flex-end;justify-content:center;background:rgba(15,25,50,.45);}
+  #devScr.show{display:flex;}
+  .dv-card{width:100%;max-width:520px;max-height:86vh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:16px 14px 22px;box-shadow:0 -8px 30px rgba(0,0,0,.2);}
+  .dv-head{display:flex;align-items:center;justify-content:space-between;font-size:17px;margin-bottom:6px;}
+  .dv-x{border:0;background:#eef2f8;border-radius:12px;width:38px;height:38px;font-size:16px;cursor:pointer;}
+  .dv-note{font-size:12.5px;color:#5b6679;margin:0 0 10px;line-height:1.5;}
+  .dv-item{border:1px solid #e3e9f3;border-radius:16px;padding:12px;margin-bottom:10px;background:#f8faff;}
+  .dv-item.me{border-color:#2f6fe0;background:#eef4ff;}
+  .dv-row1{display:flex;align-items:center;gap:10px;}
+  .dv-ic{font-size:26px;}
+  .dv-nm{font-weight:700;font-size:15px;flex:1;min-width:0;}
+  .dv-me{font-size:11px;background:#2f6fe0;color:#fff;border-radius:8px;padding:2px 7px;margin-left:6px;font-weight:600;}
+  .dv-tr{font-size:11px;background:#e6f6ec;color:#1b7a3c;border-radius:8px;padding:2px 7px;margin-left:6px;font-weight:600;}
+  .dv-meta{font-size:12px;color:#5b6679;margin:6px 0 8px;line-height:1.55;}
+  .dv-act{display:flex;gap:8px;flex-wrap:wrap;}
+  .dv-act button{border:1px solid #d6dce6;background:#fff;border-radius:11px;padding:8px 12px;font-size:12.5px;cursor:pointer;font-family:inherit;}
+  .dv-act button.dng{color:#c0392b;border-color:#f1c6c1;}
   .bell-btn{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid #d6dce6;background:#fff;font-size:19px;cursor:pointer;line-height:1;}
   .bell-btn:hover{background:var(--tint);}
   .bell-badge{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;border:2px solid #fff;box-sizing:content-box;}
@@ -765,6 +784,11 @@
 </style>
 </head>
 <body>
+<div id="devScr" role="dialog" aria-modal="true"><div class="dv-card">
+  <div class="dv-head"><b>📱 ឧបករណ៍ដែលបានចូលប្រើ</b><button type="button" id="dvClose" class="dv-x">✕</button></div>
+  <div class="dv-note" id="dvNote"></div>
+  <div id="dvList"></div>
+</div></div>
 <div id="lockScr" aria-modal="true" role="dialog"><div class="lk-card">
   <div class="lk-av">👩‍⚕️</div><div class="lk-name">ប៊ិន លីនដា</div><div class="lk-sub" id="lkSub"></div>
   <div class="lk-dots" id="lkDots"></div>
@@ -777,7 +801,8 @@
   <header class="top">
     <div class="title-row">
       <div class="ttl-wrap"><h1>តារាងវេន SPV + HMV</h1><div class="owner-name">👩‍⚕️ ប៊ិន លីនដា</div></div>
-      <button type="button" class="bell-btn" id="lockBtn" title="លេខកូដ / ចាក់សោ" style="margin-left:auto;margin-right:8px;">🔒</button>
+      <button type="button" class="bell-btn" id="devBtn" title="ឧបករណ៍ដែលបានចូលប្រើ" style="margin-left:auto;margin-right:8px;">📱</button>
+      <button type="button" class="bell-btn" id="lockBtn" title="លេខកូដ / ចាក់សោ" style="margin-left:0;margin-right:8px;">🔒</button>
       <div class="bell-wrap" style="margin-left:0;">
         <button type="button" class="bell-btn" id="bellBtn" title="ការជូនដំណឹង">🔔</button>
         <span class="bell-badge" id="bellBadge">0</span>
@@ -5450,6 +5475,95 @@ function showError(err) {
   box.addEventListener('contextmenu', function (e) { if (drag || timer) e.preventDefault(); });
 })();
 
+
+// ---------- devices: remember which devices have opened the app, view them, optionally trust a device (no code asked) ----------
+(function () {
+  var REF = doc(db, 'scheduleApp', 'devices'), data = {}, loaded = false, lastReg = 0, errMsg = '';
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
+  var id = ls('devId');
+  if (!id) { id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); ls('devId', id); }
+  function kind() {
+    var u = navigator.userAgent || '';
+    if (/iPhone/.test(u)) return ['📱', 'iPhone'];
+    if (/iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return ['📲', 'iPad'];
+    if (/Android/.test(u)) return ['📱', 'Android'];
+    if (/Macintosh/.test(u)) return ['💻', 'Mac'];
+    if (/Windows/.test(u)) return ['🖥️', 'Windows'];
+    return ['📟', 'ឧបករណ៍'];
+  }
+  function browser() {
+    var u = navigator.userAgent || '';
+    if (/CriOS|Chrome/.test(u)) return 'Chrome'; if (/FxiOS|Firefox/.test(u)) return 'Firefox'; if (/EdgiOS|Edg/.test(u)) return 'Edge';
+    if (/Safari/.test(u)) return 'Safari'; return 'Browser';
+  }
+  function fmt(ts) {
+    if (!ts) return '—';
+    var d = new Date(ts + 7 * 3600 * 1000), p = function (n) { return ('0' + n).slice(-2); };
+    return p(d.getUTCDate()) + '/' + p(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+  function trusted() { return ls('devTrust') === '1'; }
+  function myName() { return ls('devName') || kind()[1]; }
+  function write(patch) {
+    var o = {}; o[id] = patch;
+    return setDoc(REF, { devs: o }, { merge: true }).then(function () { errMsg = ''; }).catch(function (e) { errMsg = e && e.message || 'error'; draw(); });
+  }
+  function register(force) {
+    var now = Date.now(); if (!force && now - lastReg < 5 * 60 * 1000) return; lastReg = now;
+    var mine = data[id], k = kind();
+    var patch = { name: myName(), icon: k[0], kind: k[1], browser: browser(), last: now, removed: false, trusted: trusted() };
+    if (!mine || !mine.first || mine.removed) { patch.first = now; patch.count = 1; }
+    else if (force !== 'touch') patch.count = (mine.count || 1) + (now - (mine.last || 0) > 30 * 60 * 1000 ? 1 : 0);
+    write(patch);
+  }
+  var scr, list, note;
+  function draw() {
+    if (!list) return;
+    var arr = Object.keys(data).filter(function (k) { return data[k] && !data[k].removed; }).map(function (k) { var d = data[k]; d._id = k; return d; });
+    arr.sort(function (a, b) { return (a._id === id ? -1 : 0) - (b._id === id ? -1 : 0) || (b.last || 0) - (a.last || 0); });
+    var hasPin = !!ls('appPinHash');
+    note.innerHTML = 'បង្ហាញឧបករណ៍ដែលធ្លាប់បើកកម្មវិធីនេះ (' + arr.length + ')។ «ចាំឧបករណ៍នេះ» = បើកដោយមិនសួរលេខកូដ — បើកតែលើឧបករណ៍ផ្ទាល់ខ្លួន។' + (hasPin ? '' : ' <b>(មិនទាន់មានលេខកូដ — ចុច 🔒 ដើម្បីកំណត់)</b>') + (errMsg ? '<br><span style="color:#c0392b;">⚠ មិនអាចភ្ជាប់ Firestore៖ ' + escapeHtml(errMsg) + '</span>' : '');
+    if (!arr.length) { list.innerHTML = '<div class="dv-meta">កំពុងផ្ទុក…</div>'; return; }
+    list.innerHTML = arr.map(function (d) {
+      var me = d._id === id, tr = me ? trusted() : !!d.trusted;
+      return '<div class="dv-item' + (me ? ' me' : '') + '" data-id="' + d._id + '"><div class="dv-row1"><span class="dv-ic">' + (d.icon || '📟') + '</span><span class="dv-nm">' + escapeHtml(d.name || d.kind || 'ឧបករណ៍') +
+        (me ? '<span class="dv-me">ឧបករណ៍នេះ</span>' : '') + (tr ? '<span class="dv-tr">ចាំហើយ</span>' : '') + '</span></div>' +
+        '<div class="dv-meta">' + escapeHtml((d.kind || '') + ' · ' + (d.browser || '')) + '<br>ចូលលើកដំបូង៖ ' + fmt(d.first) + '<br>ប្រើចុងក្រោយ៖ ' + (me ? 'ឥឡូវនេះ' : fmt(d.last)) + (d.count ? ' · ចូល ' + d.count + ' ដង' : '') + '</div>' +
+        '<div class="dv-act">' + (me ? '<button data-a="trust">' + (tr ? '🔓 លែងចាំ' : '✅ ចាំឧបករណ៍នេះ') + '</button>' : '') +
+        '<button data-a="rename">✏️ ប្តូរឈ្មោះ</button><button data-a="del" class="dng">🗑 លុប</button></div></div>';
+    }).join('');
+  }
+  function open() { scr.classList.add('show'); draw(); register(true); }
+  function init() {
+    scr = document.getElementById('devScr'); list = document.getElementById('dvList'); note = document.getElementById('dvNote');
+    document.getElementById('devBtn').addEventListener('click', open);
+    document.getElementById('dvClose').addEventListener('click', function () { scr.classList.remove('show'); });
+    scr.addEventListener('click', function (e) { if (e.target === scr) scr.classList.remove('show'); });
+    list.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return; var item = b.closest('.dv-item'), did = item.getAttribute('data-id'), a = b.getAttribute('data-a'), me = did === id;
+      if (a === 'trust') {
+        if (trusted()) { ls('devTrust', null); write({ trusted: false }); showToast('🔓 លែងចាំ — នឹងសួរលេខកូដវិញ'); }
+        else if (!ls('appPinHash')) { showToast('សូមកំណត់លេខកូដសិន (ចុច 🔒)'); return; }
+        else { ls('devTrust', '1'); write({ trusted: true }); showToast('✅ ចាំឧបករណ៍នេះហើយ — មិនសួរលេខកូដទៀតទេ'); }
+        draw();
+      } else if (a === 'rename') {
+        var cur = (data[did] && data[did].name) || '', nn = prompt('ឈ្មោះឧបករណ៍', cur);
+        if (nn && nn.trim()) { nn = nn.trim().slice(0, 30); if (me) ls('devName', nn); var o = {}; o[did] = { name: nn }; setDoc(REF, { devs: o }, { merge: true }); }
+      } else if (a === 'del') {
+        if (!confirm('លុបឧបករណ៍នេះចេញពីបញ្ជី? ប្រសិនបើវាបានចាំ វានឹងសួរលេខកូដវិញ។')) return;
+        if (me) { ls('devTrust', null); }
+        var o2 = {}; o2[did] = { removed: true, trusted: false, removedAt: Date.now() }; setDoc(REF, { devs: o2 }, { merge: true });
+      }
+    });
+    onSnapshot(REF, function (snap) {
+      data = (snap.exists() && snap.data().devs) || {}; loaded = true; errMsg = ''; draw();
+      var mine = data[id];
+      if (mine && mine.removed && trusted()) { ls('devTrust', null); if (window.spvLockNow) window.spvLockNow(); }   // removed from another device → ask the code again
+    }, function (e) { errMsg = e && e.message || 'error'; draw(); });
+  }
+  window.spvDev = { trusted: trusted, register: register };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
 // ---------- access code (PIN) — a convenience lock on THIS device (the code is stored only as a hash in this browser) ----------
 (function () {
   var scr, dots, err, sub, alt, forgot, pad, mode = 'enter', buf = '', first = '', KEY = 'appPinHash', isUnlocked = false, busy = false;
@@ -5477,7 +5591,7 @@ function showError(err) {
   }
   function hide() { scr.classList.remove('show'); }
   function wrong(msg) { err.textContent = msg || 'លេខកូដមិនត្រឹមត្រូវ'; buf = ''; drawDots(); dots.classList.remove('shake'); void dots.offsetWidth; dots.classList.add('shake'); try { navigator.vibrate && navigator.vibrate(120); } catch (e) {} }
-  function accept() { isUnlocked = true; busy = false; hide(); }
+  function accept() { isUnlocked = true; busy = false; hide(); if (window.spvDev) spvDev.register(true); }
   function check(final) {   // enter / verify: unlock as soon as the typed digits match; ✓ with no match = wrong
     if (buf.length < 4) { if (final) wrong('ត្រូវមាន ៤–៨ ខ្ទង់'); return; }
     var mine = buf; busy = true;
@@ -5525,12 +5639,16 @@ function showError(err) {
       isUnlocked = false; show('enter');
     });
     document.addEventListener('visibilitychange', function () {   // leaving the app locks it; coming back asks for the code
-      if (document.visibilityState === 'hidden') { if (stored()) isUnlocked = false; }
+      var tr = window.spvDev && spvDev.trusted();
+      if (document.visibilityState === 'hidden') { if (stored() && !tr) isUnlocked = false; }
+      else if (tr && window.spvDev) spvDev.register();
       else if (stored() && !isUnlocked && !scr.classList.contains('show')) show('enter');
     });
+    window.spvLockNow = function () { if (stored()) { isUnlocked = false; show('enter'); } };
     var s0 = stored();
-    if (s0) show('enter');
-    else { var skipped = ''; try { skipped = localStorage.getItem('appPinSkipped'); } catch (e) {} if (!skipped) show('setup'); }
+    if (s0 && window.spvDev && spvDev.trusted()) { isUnlocked = true; spvDev.register(true); }
+    else if (s0) show('enter');
+    else { if (window.spvDev) spvDev.register(true); var skipped = ''; try { skipped = localStorage.getItem('appPinSkipped'); } catch (e) {} if (!skipped) show('setup'); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
