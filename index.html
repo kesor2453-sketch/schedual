@@ -844,6 +844,7 @@
       <div class="tab" data-panel="panel-doctors"><span class="tab-ic">👩‍⚕️</span><span>គ្រូពេទ្យ</span></div>
       <div class="tab" data-panel="panel-income"><span class="tab-ic">📈</span><span>ចំណូល</span></div>
       <div class="tab" data-panel="panel-scan"><span class="tab-ic">🕘</span><span>ស្កេន SPV</span></div>
+      <div class="tab" data-panel="panel-attendance"><span class="tab-ic">🧾</span><span>វត្តមាន</span></div>
       <div class="tab" data-panel="panel-duty"><span class="tab-ic">⏱</span><span>ថ្ងៃយាម</span></div>
       <div class="tab" data-panel="panel-rx"><span class="tab-ic">💊</span><span>Consult</span></div>
       <div class="tab" data-panel="panel-exp"><span class="tab-ic">💸</span><span>ចំណូលចំណាយ</span></div>
@@ -922,7 +923,7 @@
   </div>
 
   <!-- ATTENDANCE -->
-  <div class="panel" id="panel-attendance" hidden style="display:none !important">
+  <div class="panel" id="panel-attendance">
     <div class="card" id="attCard">
       <div class="att-head">
         <div style="font-weight:800;font-size:16px;">🧾 សន្លឹកវត្តមានប្រចាំខែ <span style="font-weight:400;font-size:12px;color:var(--sub);">(ម៉ោងស្កេនចូល-ចេញ · ហត្ថាលេខា)</span></div>
@@ -939,12 +940,12 @@
           <button class="nav-btn" id="attNext">›</button>
         </div>
       </div>
-      <div style="font-size:11.5px;color:var(--sub);margin-bottom:8px;">ម៉ោងចូល/ចេញ បំពេញដោយស្វ័យប្រវត្តិពីការស្កេន QR — ភ្លេចស្កេន? វាយម៉ោងដោយដៃក្នុងប្រអប់បាន (រក្សាទុកភ្លាមៗ)។ ជួរ ហត្ថាលេខា ទុកទំនេរសម្រាប់ចុះហត្ថាលេខាលើក្រដាសព្រីន។</div>
+      <div style="font-size:11.5px;color:var(--sub);margin-bottom:8px;">ម៉ោងចូល/ចេញ ទាញអូតូផ្ទាល់ពីកម្មវិធី scan-in-out (ដូចគ្នាទាំងអស់ — កែនៅក្នុង scan-in-out) · វេនឆ្លងថ្ងៃ ត្រូវបំបែកត្រង់ម៉ោង ០៧:០០។ ជួរ ហត្ថាលេខា ទុកទំនេរសម្រាប់ចុះហត្ថាលេខាលើក្រដាសព្រីន។</div>
       <div id="attBanner" class="att-banner"></div>
       <div id="attWrap" style="overflow-x:auto;"></div>
     </div>
 
-    <div class="card" id="qrCard">
+    <div class="card" id="qrCard" style="display:none;">
       <div style="font-weight:800;font-size:16px;margin-bottom:6px;">📲 QR ចុះវត្តមាន <span style="font-weight:400;font-size:12px;color:var(--sub);">(ម៉ោងចូល / ចេញ)</span></div>
       <div style="font-size:12.5px;color:var(--sub);line-height:1.7;margin-bottom:10px;">គ្រូពេទ្យស្កេន QR ដោយទូរស័ព្ទ → ជ្រើសឈ្មោះ → ចុច «ចូលធ្វើការ» ឬ «ចេញ»។ ម៉ោងបញ្ជូនចូលសន្លឹកវត្តមានខាងលើ។</div>
       <div id="qrWarn"></div>
@@ -4622,7 +4623,19 @@ function flashAttRow(ds) {
   tr.classList.add('flash'); setTimeout(function () { tr.classList.remove('flash'); }, 5000);
 }
 
-function attCalc(docId, ym) {
+function scanListFor(doc, ym) {   // this doctor's shifts from the scan-in-out app (matched by name)
+  function norm(x) { return String(x || '').toLowerCase().replace(/^(dr\.?|វេជ្ជ\.?|វេជ្ជបណ្ឌិត)\s*/i, '').replace(/\s+/g, ' ').trim(); }
+  var names = [doc.NameSPV, doc.NameHMV, docName(doc)].concat(doc.isLinda ? ['Ben Linda'] : []).filter(Boolean).map(norm).filter(Boolean);
+  return ((SCAN && SCAN[ym]) || []).map(scEff).filter(function (r) { return !r.deleted && r.inTs; }).filter(function (r) { var n = norm(r.name); return n && names.some(function (x) { return n === x || n.indexOf(x) !== -1 || (x.indexOf(n) !== -1 && n.length > 2); }); }).sort(function (a, b) { return a.inTs - b.inTs; });
+}
+function attCalc(docId, ym) {   // sheet = live scan-in-out data (read-only here)
+  var res = {}, doc = STATE.doctors.filter(function (d) { return d.ID === docId; })[0];
+  if (!doc || !SCAN || !SCAN[ym]) return res;
+  scanListFor(doc, ym).forEach(function (v) { scSegments(v).forEach(function (sg) { var o = { in: sg.inTs }; if (sg.outTs) o.out = sg.outTs; addSess(res, ppDate(sg.inTs), o); }); });
+  Object.keys(res).forEach(function (D) { res[D].sort(function (x, y) { return x.in - y.in; }); });
+  return res;
+}
+function attCalcOld(docId, ym) {
   var recs = (ATT[ym] || []).filter(function (r) { return r.id === docId && r.at; });
   var scan = recs.filter(function (r) { return !r.fix; }).sort(function (a, b) { return a.at - b.at; });
   var ins = scan.filter(function (r) { return r.t === 'in'; }), outs = scan.filter(function (r) { return r.t === 'out'; });
@@ -4701,7 +4714,7 @@ function attRows(doc, editable, clinic) {
     if (dayMin) { totMin += dayMin; worked++; }
     var inC = '', outC = '', hrC = '';
     if (editable) {
-      var dis = locked ? ' disabled' : '';
+      var dis = ' disabled readonly';
       inC = attInput(ds, 'in', attBoxVal(arr, 'in'), dis);
       outC = attInput(ds, 'out', attBoxVal(arr, 'out'), dis);
       for (var k = 0; k < Math.max(arr.length, 1); k++) hrC += '<div class="att-stack att-hr">' + (mins[k] ? hoursText(mins[k]) : '&nbsp;') + '</div>';
@@ -4739,7 +4752,7 @@ function renderAttSheet(force) {
   }
   sel.value = attDocId;
   document.getElementById('attMonthLabel').textContent = monthLabelKm(STATE.year, STATE.month);
-  watchAtt(STATE.year, STATE.month);
+  watchScan(STATE.year, STATE.month);
   var doc = list.filter(function (d) { return d.ID === attDocId; })[0];
   (function banner() {
     var y = STATE.year, m = STATE.month, nd = daysInMonth(y, m), shifts = 0;
@@ -4751,7 +4764,7 @@ function renderAttSheet(force) {
     if (!force) return;   // don't redraw while typing (live updates)
     keep = { d: active.dataset.d, t: active.dataset.t, pos: active.selectionStart };   // forced redraw after a save: keep the box the user just moved to
   }
-  wrap.innerHTML = (attMonthLocked() ? '<div style="background:#f3f5f9;border-radius:10px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">🔒 ខែកន្លងផុតហើយ — មិនអាចកែបានទេ (មើល និងព្រីនបាន)</div>' : '') + '<table class="att">' + ATT_HEAD + '<tbody>' + attRows(doc, true) + '</tbody></table>';
+  wrap.innerHTML = (!(SCAN && SCAN[STATE.year + '-' + pad2(STATE.month)]) ? '<div style="background:#f3f5f9;border-radius:10px;padding:8px 12px;font-size:12.5px;margin-bottom:8px;">' + (scanErr ? '⚠️ ទាញពី scan-in-out មិនបាន៖ ' + escapeHtml(scanErr) : '⏳ កំពុងទាញពី scan-in-out…') + '</div>' : '') + '<table class="att">' + ATT_HEAD + '<tbody>' + attRows(doc, true) + '</tbody></table>';
   if (keep) {
     var again = wrap.querySelector('.att-time[data-d="' + keep.d + '"][data-t="' + keep.t + '"]');
     if (again && !again.disabled) { again.focus(); try { again.setSelectionRange(keep.pos, keep.pos); } catch (e) {} }
@@ -4771,7 +4784,8 @@ function watchScan(y, m) {
     onSnapshot(query(collection(scanDb, 'shifts'), where('inTs', '>=', lo), where('inTs', '<', hi)), function (snap) {
       SCAN[ym] = snap.docs.map(function (q) { return q.data(); }); scanErr = '';
       try { if (document.getElementById('panel-scan').classList.contains('active')) renderScanSPV(); } catch (e) {}
-    }, function (err) { scanErr = (err && err.message) || 'error'; scanSubs[ym] = false; try { renderScanSPV(); } catch (e) {} });
+      try { renderAttSheet(true); } catch (e) {}
+    }, function (err) { scanErr = (err && err.message) || 'error'; scanSubs[ym] = false; try { renderScanSPV(); } catch (e) {} try { renderAttSheet(true); } catch (e) {} });
   } catch (e) { scanErr = String(e && e.message || e); scanSubs[ym] = false; }
 }
 // ---- port of the scan-in-out app's own monthly sheet ("📄 តារាងរបស់ខ្ញុំ"): same split at 07:00, ✓ morning/night, notes
