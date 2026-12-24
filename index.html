@@ -719,6 +719,16 @@
   .exp-bar .eb{text-decoration:none;display:inline-flex;align-items:center;border:1px solid #d6dce6;background:#fff;color:#1f2a44;border-radius:12px;padding:9px 13px;font:600 13px inherit;font-family:inherit;cursor:pointer;}
   #expFrame{width:100%;height:calc(100vh - var(--hdrH,150px) - 130px);min-height:480px;border:1px solid #e3e9f3;border-radius:16px;background:#fff;box-shadow:0 2px 12px rgba(20,35,70,.07);}
   .exp-note{font-size:12px;color:#5b6679;margin:8px 2px 0;line-height:1.5;}
+
+  /* HMV from Google Sheet (v190) */
+  #hmvScr{position:fixed;inset:0;z-index:99991;display:none;align-items:flex-end;justify-content:center;background:rgba(15,25,50,.45);}
+  #hmvScr.show{display:flex;}
+  .hm-row{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13.5px;}
+  .hm-row .nm{flex:1;min-width:0;font-weight:700;}
+  .hm-row select{flex:1.2;min-width:0;padding:8px;border-radius:10px;border:1px solid #cdd6e6;font-family:inherit;font-size:13px;}
+  .hm-sum{font-size:13px;margin:10px 0 6px;line-height:1.6;}
+  .hm-list{max-height:180px;overflow:auto;border:1px solid #e3e9f3;border-radius:12px;padding:6px 10px;font-size:12px;line-height:1.7;background:#f8faff;}
+  .hm-chk{display:block;font-size:12.5px;margin-top:10px;color:#3a4558;}
   .bell-btn{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid #d6dce6;background:#fff;font-size:19px;cursor:pointer;line-height:1;}
   .bell-btn:hover{background:var(--tint);}
   .bell-badge{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;display:none;align-items:center;justify-content:center;border:2px solid #fff;box-sizing:content-box;}
@@ -810,6 +820,13 @@
 </style>
 </head>
 <body>
+<div id="hmvScr" role="dialog" aria-modal="true"><div class="dv-card">
+  <div class="dv-head"><b>📊 កាលវិភាគ HMV ពី Google Sheet</b><button type="button" id="hmvClose" class="dv-x">✕</button></div>
+  <div class="dv-note">តារាង «Heang Monyvuth's Clinic Schedule» (ធ្នូ ២០២៦ + មករា ២០២៧)។ ជួរទី១ = HMV ថ្ងៃ, ជួរទី២ = HMV យប់ (បើមានតែ១ជួរ = ទាំងថ្ងៃទាំងយប់)។ ជ្រើសគ្រូពេទ្យឲ្យត្រូវនឹងឈ្មោះក្នុងតារាង ហើយមើលការប្តូរមុន។</div>
+  <div id="hmvMap"></div><div id="hmvPrev"></div>
+  <label class="hm-chk"><input type="checkbox" id="hmvClear"> លុបវេន HMV ក្នុងថ្ងៃដែលតារាងទទេ</label>
+  <div class="dv-act" style="margin-top:10px;"><button type="button" id="hmvApply" style="background:#2f6fe0;color:#fff;border-color:#2f6fe0;">✅ អនុវត្តតាមតារាង</button><button type="button" id="hmvCancel">បោះបង់</button></div>
+</div></div>
 <div id="devScr" role="dialog" aria-modal="true"><div class="dv-card">
   <div class="dv-head"><b>📱 ឧបករណ៍ដែលបានចូលប្រើ</b><button type="button" id="dvClose" class="dv-x">✕</button></div>
   <div class="dv-note" id="dvNote"></div>
@@ -873,6 +890,7 @@
       <div class="tool-bar" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px;">
           <button type="button" class="today-btn btn-edit" onclick="openClinicEditor()">✏️ កែប្រែ</button>
           <button type="button" class="today-btn btn-edit" id="pasteSchedBtn">📥 បិទភ្ជាប់</button>
+          <button type="button" class="today-btn btn-edit" id="hmvSheetBtn">📊 HMV ពីតារាង</button>
           <button type="button" class="today-btn btn-edit" id="onlyMeBtn">👩‍⚕️ តែឈ្មោះខ្ញុំ</button>
           <button type="button" class="today-btn btn-edit" id="colResetBtn" title="ទាញគែមក្បាលជួរ ដើម្បីបង្រួម/ពង្រីក — ចុចនេះដើម្បីកំណត់ដើម">↔ ទទឹងដើម</button>
           <button type="button" class="today-btn btn-edit" id="imgSchedBtn">🖼 រូបភាព</button>
@@ -5606,6 +5624,66 @@ function showError(err) {
     pan.innerHTML = h;
   };
   document.getElementById('needBar').addEventListener('click', function () { try { localStorage.setItem('needShow', show() ? '0' : '1'); } catch (e) {} renderStaffNeed(); });
+})();
+
+
+// ---------- HMV schedule taken from the clinic's Google Sheet ("December 2026" + "January 2027" tabs); preview, then apply ----------
+var HMV_SHEET = {"2026-12-01":["ឈន ចំរឿន","អ៊ុង គឹមឡេង"],"2026-12-02":["ប៊ិន លីនដា","ប៊ិន លីនដា"],"2026-12-03":["ហុក ប៊ុនណារ៉ា","ហុក ប៊ុនណារ៉ា"],"2026-12-04":["តាន់ សៀវម៉េង","តាន់ សៀវម៉េង"],"2026-12-05":["អ៊ុង គឹមឡេង","អ៊ុង គឹមឡេង"],"2026-12-06":["អ៊ុង គឹមឡេង","អ៊ុង គឹមឡេង"],"2026-12-07":["ឈ ការាតេទី","ឈ ការាតេទី"],"2026-12-08":["ឈន ចំរឿន","ឈន ចំរឿន"],"2026-12-09":["ឈន ចំរឿន","ឈន ចំរឿន"],"2026-12-10":["ប៊ិន លីនដា","ប៊ិន លីនដា"],"2026-12-11":["តាន់ សៀវម៉េង","តាន់ សៀវម៉េង"],"2026-12-12":["ឈន ចំរឿន","ឈន ចំរឿន"],"2026-12-13":["ឈ ការាតេទី","ឈ ការាតេទី"],"2026-12-14":["ឈ ការាតេទី","ឈ ការាតេទី"],"2026-12-15":["ហុក ប៊ុនណារ៉ា","ហុក ប៊ុនណារ៉ា"],"2026-12-16":["ឈន ចំរឿន","ឈន ចំរឿន"],"2026-12-17":["តាន់ សៀវម៉េង","តាន់ សៀវម៉េង"],"2026-12-18":["តាន់ សៀវម៉េង","តាន់ សៀវម៉េង"],"2026-12-19":["អ៊ុង គឹមឡេង","អ៊ុង គឹមឡេង"],"2026-12-20":["អ៊ុង គឹមឡេង","អ៊ុង គឹមឡេង"],"2026-12-21":["ឈ ការាតេទី","ឈ ការាតេទី"],"2026-12-22":["ឈ ការាតេទី","ឈ ការាតេទី"],"2026-12-23":["ឈន ចំរឿន","ឈន ចំរឿន"],"2026-12-24":["ហុក ប៊ុនណារ៉ា","ហុក ប៊ុនណារ៉ា"],"2026-12-25":["តាន់ សៀវម៉េង","តាន់ សៀវម៉េង"],"2026-12-26":["ប៊ិន លីនដា","ប៊ិន លីនដា"],"2026-12-27":["ឈ ការាតេទី","ឈ ការាតេទី"],"2026-12-28":["ឈ ការាតេទី","ឈ ការាតេទី"],"2026-12-29":["អ៊ុង គឹមឡេង","អ៊ុង គឹមឡេង"],"2026-12-30":["ឈ ការាតេទី","ឈ ការាតេទី"],"2026-12-31":["ហុក ប៊ុនណារ៉ា","ហុក ប៊ុនណារ៉ា"],"2027-01-01":["",""],"2027-01-02":["តាន់ សៀវម៉េង","តាន់ សៀវម៉េង"],"2027-01-03":["អ៊ុង គឹមឡេង","អ៊ុង គឹមឡេង"],"2027-01-04":["ឈ ការាតេទី","ឈ ការាតេទី"],"2027-01-05":["ឈន ចំរឿន","ឈន ចំរឿន"],"2027-01-06":["ឈន ចំរឿន","ឈន ចំរឿន"],"2027-01-07":["ឈ ការាតេទី","ឈ ការាតេទី"],"2027-01-08":["ឈ ការាតេទី","ឈ ការាតេទី"],"2027-01-09":["ឈ ការាតេទី","ឈ ការាតេទី"],"2027-01-10":["",""],"2027-01-11":["យឿន ហួរ","យឿន ហួរ"],"2027-01-12":["អ៊ុង គឹមឡេង","អ៊ុង គឹមឡេង"],"2027-01-13":["ឈ ការាតេទី","ឈ ការាតេទី"],"2027-01-14":["ឈ ការាតេទី","ឈ ការាតេទី"],"2027-01-15":["ឈន ចំរឿន","ឈន ចំរឿន"],"2027-01-16":["ឈន ចំរឿន","ឈន ចំរឿន"],"2027-01-17":["",""],"2027-01-18":["ហុក ប៊ុនណារ៉ា","ហុក ប៊ុនណារ៉ា"],"2027-01-19":["ឈន ចំរឿន","ឈន ចំរឿន"],"2027-01-20":["ហុក ប៊ុនណារ៉ា","ហុក ប៊ុនណារ៉ា"],"2027-01-21":["ហុក ប៊ុនណារ៉ា","ហុក ប៊ុនណារ៉ា"],"2027-01-22":["តាន់ សៀវម៉េង","តាន់ សៀវម៉េង"],"2027-01-23":["តាន់ សៀវម៉េង","តាន់ សៀវម៉េង"],"2027-01-24":["អ៊ុង គឹមឡេង","អ៊ុង គឹមឡេង"],"2027-01-25":["អ៊ុង គឹមឡេង","អ៊ុង គឹមឡេង"],"2027-01-26":["ហុក ប៊ុនណារ៉ា","ហុក ប៊ុនណារ៉ា"],"2027-01-27":["ឈន ចំរឿន","ឈន ចំរឿន"],"2027-01-28":["ហុក ប៊ុនណារ៉ា","ហុក ប៊ុនណារ៉ា"],"2027-01-29":["ប៊ិន លីនដា","ប៊ិន លីនដា"],"2027-01-30":["តាន់ សៀវម៉េង","តាន់ សៀវម៉េង"],"2027-01-31":["អ៊ុង គឹមឡេង","អ៊ុង គឹមឡេង"]};
+(function () {
+  var scr, mapBox, prev, clearCk, map = {};
+  function load() { try { map = JSON.parse(localStorage.getItem('hmvMap') || '{}'); } catch (e) { map = {}; } }
+  function dname(d) { return d.NameHMV || d.NameSPV || d.ID; }
+  function sheetNames() { var o = {}; Object.keys(HMV_SHEET).forEach(function (k) { HMV_SHEET[k].forEach(function (n) { if (n) o[n] = 1; }); }); return Object.keys(o).sort(); }
+  function auto(name) {
+    if (map[name] != null) return map[name];
+    if (name === 'ប៊ិន លីនដា') { var l = lindaDoctor(); if (l) return dname(l); }
+    var f = findDoctorByNameClient(name); return f ? dname(f) : '';   // '' = use the sheet's own spelling
+  }
+  function changes() {
+    var out = [], clr = clearCk.checked, empty = 0;
+    Object.keys(HMV_SHEET).sort().forEach(function (ds) {
+      var row = rowForDate(ds) || {};
+      [['HMV_Day', 0], ['HMV_Night', 1]].forEach(function (f) {
+        var raw = HMV_SHEET[ds][f[1]], nv = raw ? (map[raw] || raw) : '', ov = row[f[0]] || '';
+        if (!raw) { empty++; if (!clr || !ov) return; }
+        if (nv !== ov) out.push({ ds: ds, f: f[0], ov: ov, nv: nv });
+      });
+    });
+    return { list: out, empty: empty };
+  }
+  function draw() {
+    var names = sheetNames(), docs = STATE.doctors.filter(function (d) { return d.Active !== false; });
+    names.forEach(function (n) { if (map[n] == null) map[n] = auto(n); });
+    mapBox.innerHTML = names.map(function (n) {
+      var cur = map[n], opts = '<option value="">' + escapeHtml(n) + ' (ឈ្មោះក្នុងតារាង)</option>' + docs.map(function (d) { var v = dname(d); return '<option value="' + escapeAttr(v) + '"' + (v === cur ? ' selected' : '') + '>' + escapeHtml(v) + '</option>'; }).join('');
+      return '<div class="hm-row"><span class="nm">' + escapeHtml(n) + '</span>→<select data-n="' + escapeAttr(n) + '">' + opts + '</select></div>';
+    }).join('');
+    var c = changes();
+    prev.innerHTML = '<div class="hm-sum">ការប្តូរ៖ <b>' + c.list.length + '</b> ក្រឡា' + (c.empty ? ' · ថ្ងៃ/វេនទទេក្នុងតារាង ' + c.empty + (clearCk.checked ? '' : ' (មិនប៉ះ)') : '') + '</div>' +
+      (c.list.length ? '<div class="hm-list">' + c.list.slice(0, 120).map(function (x) { return x.ds.slice(5).split('-').reverse().join('/') + ' ' + (x.f === 'HMV_Day' ? '☀️' : '🌙') + ' ' + escapeHtml(x.ov || '—') + ' → <b>' + escapeHtml(x.nv || '—') + '</b>'; }).join('<br>') + (c.list.length > 120 ? '<br>…' : '') + '</div>' : '<div class="hm-sum">✓ កាលវិភាគ HMV ដូចតារាងហើយ</div>');
+    document.getElementById('hmvApply').disabled = !c.list.length;
+  }
+  function apply() {
+    var c = changes(); if (!c.list.length) return;
+    var stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    c.list.forEach(function (x) {
+      var row = rowForDate(x.ds); if (!row) { row = { Date: x.ds }; STATE.scheduleAll.push(row); }
+      row[x.f] = x.nv; applyAutoOff(row);
+      STATE.historyAll.unshift({ 'ពេលវេលា': stamp, 'កាលបរិច្ឆេទ': x.ds, 'វេន (Field)': x.f, 'ឈ្មោះចាស់': x.ov, 'ឈ្មោះថ្មី': x.nv, 'អ្នកប្រើ': 'google-sheet' });
+    });
+    if (STATE.historyAll.length > 300) STATE.historyAll.length = 300;
+    try { localStorage.setItem('hmvMap', JSON.stringify(map)); } catch (e) {}
+    persistRemoteState(); scheduleBackup(); renderSchedule(); refreshAllMonthViews();
+    scr.classList.remove('show'); showToast('✅ បានប្តូរ HMV តាមតារាង ' + c.list.length + ' ក្រឡា');
+  }
+  scr = document.getElementById('hmvScr'); mapBox = document.getElementById('hmvMap'); prev = document.getElementById('hmvPrev'); clearCk = document.getElementById('hmvClear');
+  document.getElementById('hmvSheetBtn').addEventListener('click', function () { load(); scr.classList.add('show'); draw(); });
+  document.getElementById('hmvClose').addEventListener('click', function () { scr.classList.remove('show'); });
+  document.getElementById('hmvCancel').addEventListener('click', function () { scr.classList.remove('show'); });
+  scr.addEventListener('click', function (e) { if (e.target === scr) scr.classList.remove('show'); });
+  mapBox.addEventListener('change', function (e) { var sl = e.target.closest('select'); if (!sl) return; map[sl.getAttribute('data-n')] = sl.value; draw(); });
+  clearCk.addEventListener('change', draw);
+  document.getElementById('hmvApply').addEventListener('click', apply);
 })();
 
 // ---------- devices: remember which devices have opened the app, view them, optionally trust a device (no code asked) ----------
