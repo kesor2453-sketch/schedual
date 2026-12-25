@@ -284,6 +284,12 @@
   .cl-card .cl-car{float:right;transition:transform .15s;font-size:14px;opacity:.85}
 .cl-card.open .cl-car{transform:rotate(180deg)}
 .cl-card:not(.open) .cl-body{display:none}
+  .tab-menu{display:none;position:fixed;z-index:1100;background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(20,30,60,.22);padding:6px;min-width:210px;border:1px solid var(--line)}
+  .tab-menu.open{display:block}
+  .tab-menu .tab{display:flex;flex-direction:row;align-items:center;gap:10px;flex:none;min-width:0;padding:12px 14px;font-size:14px;text-align:left;white-space:nowrap;border-radius:10px}
+  .tab-menu .tab .tab-ic{font-size:18px;transform:none !important}
+  .tab-menu .tab span:last-child{display:inline;word-break:normal;overflow:visible}
+  .tab.tab-more.open{background:var(--tint);color:var(--brand)}
 .rxv td.zero{color:var(--rmuted);opacity:.45;} .rxv th.soft,.rxv td.soft{color:var(--rmuted);}
   .rxv tbody tr.today td{background:var(--rsoft);} .rxv tbody tr.we td{color:#dc2626;} .rxv tbody tr.we td:first-child{font-weight:600;}
   .rxv-status{color:var(--rmuted);font-size:.85rem;padding:30px 0;text-align:center;} .rxv-status.err{color:#dc2626;}
@@ -5569,10 +5575,10 @@ function showError(err) {
     if (saved.length) [].slice.call(box.querySelectorAll('.tab')).forEach(function (t) { if (saved.indexOf(t.dataset.panel) === -1) box.insertBefore(t, box.querySelector('.tab[data-panel="panel-history"]')); });   // tabs added later keep a sensible place
   } catch (e) {}
   var drag = null, timer = null, suppress = false, sx = 0, sy = 0;
-  function save() { try { localStorage.setItem('tabOrder', JSON.stringify([].map.call(box.querySelectorAll('.tab'), function (t) { return t.dataset.panel; }))); } catch (e) {} }
+  function save() { try { localStorage.setItem('tabOrder', JSON.stringify([].map.call(box.querySelectorAll('.tab:not(.tab-more)'), function (t) { return t.dataset.panel; }))); } catch (e) {} }
   box.addEventListener('click', function (e) { if (suppress) { e.stopPropagation(); e.preventDefault(); suppress = false; } }, true);
   box.addEventListener('pointerdown', function (e) {
-    var t = e.target.closest('.tab'); if (!t) return;
+    var t = e.target.closest('.tab'); if (!t || t.classList.contains('tab-more')) return;
     sx = e.clientX; sy = e.clientY; clearTimeout(timer);
     timer = setTimeout(function () { drag = t; t.classList.add('dragging'); try { t.setPointerCapture(e.pointerId); } catch (er) {} if (navigator.vibrate) navigator.vibrate(15); }, 380);
   });
@@ -5594,6 +5600,35 @@ function showError(err) {
 })();
 
 
+
+// ---------- bottom bar: the three money tabs (ចំណូល, ចំណូលចំណាយ, លុយធ្វើការគ្លីនិកសរុប) live in one drop-down "💰 លុយ ▾" ----------
+document.addEventListener('DOMContentLoaded', function () {
+  var box = document.querySelector('.tabs'); if (!box) return;
+  var ids = ['panel-income', 'panel-exp', 'panel-history'];
+  var tabs = ids.map(function (id) { return box.querySelector('.tab[data-panel="' + id + '"]'); }).filter(Boolean);
+  if (!tabs.length) return;
+  var trig = document.createElement('div'); trig.className = 'tab tab-more';
+  trig.innerHTML = '<span class="tab-ic">💰</span><span>លុយ ▾</span>';
+  box.insertBefore(trig, tabs[0]);
+  var menu = document.createElement('div'); menu.className = 'tab-menu';
+  tabs.forEach(function (t) { menu.appendChild(t); });
+  document.body.appendChild(menu);
+  function sync() { trig.classList.toggle('active', !!menu.querySelector('.tab.active')); }
+  function close() { menu.classList.remove('open'); trig.classList.remove('open'); }
+  trig.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (menu.classList.contains('open')) { close(); return; }
+    menu.classList.add('open'); trig.classList.add('open');
+    var r = trig.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+    var left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+    menu.style.left = left + 'px';
+    if (r.top > window.innerHeight / 2) { menu.style.top = 'auto'; menu.style.bottom = (window.innerHeight - r.top + 8) + 'px'; }
+    else { menu.style.bottom = 'auto'; menu.style.top = (r.bottom + 8) + 'px'; }
+  });
+  menu.addEventListener('click', function () { close(); setTimeout(sync, 0); });
+  document.addEventListener('click', function (e) { if (!menu.contains(e.target)) close(); setTimeout(sync, 0); });
+  sync();
+});
 
 // ---------- staffing need per weekday: how many SPV doctors each weekday needs (day shift and night shift separately), per month ----------
 (function () {
