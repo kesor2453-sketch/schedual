@@ -281,7 +281,10 @@
   .rxv td.dy-n,.rxv .lg.dy-n{background:#dfe3ff;color:#2a2f8f;box-shadow:inset 0 0 0 1.5px #6670e0;font-weight:800;}
   .rxv .rxv-leg{caption-side:bottom;text-align:left;padding:8px 2px 0;font-size:.78rem;color:var(--rmuted);}
   .rxv .lg{display:inline-block;border-radius:8px;padding:2px 8px;margin-right:4px;}
-  .rxv td.zero{color:var(--rmuted);opacity:.45;} .rxv th.soft,.rxv td.soft{color:var(--rmuted);}
+  .cl-card .cl-car{float:right;transition:transform .15s;font-size:14px;opacity:.85}
+.cl-card.open .cl-car{transform:rotate(180deg)}
+.cl-card:not(.open) .cl-body{display:none}
+.rxv td.zero{color:var(--rmuted);opacity:.45;} .rxv th.soft,.rxv td.soft{color:var(--rmuted);}
   .rxv tbody tr.today td{background:var(--rsoft);} .rxv tbody tr.we td{color:#dc2626;} .rxv tbody tr.we td:first-child{font-weight:600;}
   .rxv-status{color:var(--rmuted);font-size:.85rem;padding:30px 0;text-align:center;} .rxv-status.err{color:#dc2626;}
   .rxv-foot{color:var(--rmuted);font-size:.78rem;margin-top:12px;line-height:1.6;}
@@ -4018,6 +4021,12 @@ function monthsWithClinicActivity(clinicName) {
   return Object.keys(set);
 }
 
+var CL_OPEN = {};
+document.addEventListener('click', function (e) {
+  var h = e.target.closest && e.target.closest('.cl-tog'); if (!h) return;
+  var c = h.getAttribute('data-cl'); CL_OPEN[c] = !CL_OPEN[c];
+  h.parentNode.classList.toggle('open', !!CL_OPEN[c]);
+});
 function renderClinicLedger() {
   var y = STATE.year, m = STATE.month;
   var mk = monthKey(y, m);
@@ -4054,19 +4063,21 @@ function renderClinicLedger() {
 
       var colors = clinicHeaderColors(c);
       var qc = escapeAttr(c);
-      return '<div class="cl-card">' +
-        '<div class="cl-head" style="background:' + colors.bg + ';color:' + colors.text + ';">' +
-        '<span class="cl-name">' + escapeHtml(c) + '</span>' +
+      return '<div class="cl-card' + (CL_OPEN[c] ? ' open' : '') + '">' +
+        '<div class="cl-head cl-tog" data-cl="' + qc + '" style="background:' + colors.bg + ';color:' + colors.text + ';cursor:pointer;">' +
+        '<span class="cl-name">' + escapeHtml(c) + '</span><span class="cl-car">▾</span>' +
         '</div>' +
+        '<div class="cl-body">' +
         clRow('ប្រាក់ខែ (វេន)', dutyUsd) +
         clRow('ចំណូល Consult/IPD', incomeUsd) +
         (autoVal > 0 || !base ? '' : clRow('ចំនួនបញ្ចូលពីមុន', base)) +
+        '</div>' +
         '<div class="cl-total">' +
         '<div class="cl-total-top"><span class="lbl">សរុប</span></div>' +
         '<div class="cl-total-num">' + fmtUsd(v) + '</div>' +
         '<div class="cl-khr">= ' + fmtKhr(v * STATE.khrPerUsd) + '</div>' +
         '</div>' +
-        '<div class="cl-life"><div class="cl-life-l">សរុបគ្រប់ខែ · ' + escapeHtml(c) + '</div>' +
+        '<div class="cl-life cl-body"><div class="cl-life-l">សរុបគ្រប់ខែ · ' + escapeHtml(c) + '</div>' +
         '<div class="cl-life-n">' + fmtUsd(clinicLifetimeTotal(c)) + '</div>' +
         '<div class="cl-life-k">= ' + fmtKhr(clinicLifetimeTotal(c) * STATE.khrPerUsd) + '</div>' +
         '<div class="cl-life-k" style="margin-top:3px;font-weight:700;">⏱ ' + (clinicDurationText(c) || 'មិនទាន់មានទិន្នន័យ') + '</div></div>' +
