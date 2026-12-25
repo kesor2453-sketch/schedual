@@ -1711,6 +1711,7 @@ function bindMonthNav() {
   document.getElementById('prevMonthPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('prevMonthDocPay').addEventListener('click', function () { shiftMonth(-1); });
   document.getElementById('printSchedBtn').addEventListener('click', openPrintWho);
+  try { localStorage.removeItem('statsShow'); } catch (e) {}   // the stats details are always collapsed when the app is opened
   function statsShown() { try { return localStorage.getItem('statsShow') === '1'; } catch (e) { return false; } }
   function usdTxt(x) { return '$' + (Math.round((x || 0) * 10) / 10).toLocaleString('en-US'); }
   window.updateStatsBar = function () {
