@@ -3431,7 +3431,9 @@ function getRatesForMonth(year, month) {
 // A single clinic's {consult, ipd} rate for a month — falls back to the
 // shared default rate (same number for every clinic) the first time a new
 // clinic shows up with no rate set of its own yet.
-function privRates(rates) { var r = (rates && rates.SPV) || {}; return { priv: Number(r.priv) || 0, privIpd: Number(r.privIpd) || 0, echo: Number(r.echo) || 0 }; }
+var PRIV_DEFAULT = { priv: 1.25, privIpd: 2.5, echo: 1.875 };   // $ per private patient, used until a month's own rate is set
+function privRate1(r, k) { return (r && r[k] != null && r[k] !== '') ? (Number(r[k]) || 0) : PRIV_DEFAULT[k]; }
+function privRates(rates) { var r = (rates && rates.SPV) || {}; return { priv: privRate1(r, 'priv'), privIpd: privRate1(r, 'privIpd'), echo: privRate1(r, 'echo') }; }
 function privUsdOf(v, pr) { v = v || {}; return (v.priv || 0) * pr.priv + (v.privIpd || 0) * pr.privIpd + (v.echo || 0) * pr.echo; }
 function getClinicRate(rates, clinic) {
   return rates[clinic] || { consult: INCOME_RATES_DEFAULT.SPV.consult, ipd: INCOME_RATES_DEFAULT.SPV.ipd };
@@ -3510,7 +3512,7 @@ function renderIncomeRates() {
       '<input type="number" min="0" step="0.5" value="' + r.ipd + '" onchange="updateIncomeRate(\'' + escapeAttr(c) + '\',\'ipd\',this.value)"></div>' +
       (c === 'SPV' ? [['priv', '👤 ជំងឺឯកជន OPD'], ['privIpd', '👤 ជំងឺឯកជន IPD'], ['echo', '👤 ជំងឺឯកជន Echo']].map(function (x) {
         return '<div class="field" style="margin-top:10px;"><label>អត្រា ' + x[1] + ' ($/នាក់)</label>' +
-          '<input type="number" min="0" step="0.5" value="' + ((rates.SPV && rates.SPV[x[0]]) || 0) + '" onchange="updateIncomeRate(\'SPV\',\'' + x[0] + '\',this.value)"></div>';
+          '<input type="number" min="0" step="any" value="' + privRates(rates)[x[0]] + '" onchange="updateIncomeRate(\'SPV\',\'' + x[0] + '\',this.value)"></div>';
       }).join('') : '') +
       '</div>';
   }).join('');
