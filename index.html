@@ -3539,7 +3539,7 @@ function computeIncomeSummary(year, month) {
       byClinic[c].consult += v.consult || 0;
       byClinic[c].ipd += v.ipd || 0;
       byClinic[c].usd += (v.consult || 0) * r.consult + (v.ipd || 0) * r.ipd;
-      if (c === 'SPV') { var pu = privUsdOf(v, privRates(rates)); byClinic[c].usd += pu; byClinic[c].privUsd = (byClinic[c].privUsd || 0) + pu; }
+      if (c === 'SPV') { var pu = privUsdOf(v, privRates(rates)); byClinic[c].usd += pu; byClinic[c].privUsd = (byClinic[c].privUsd || 0) + pu; byClinic[c].privN = (byClinic[c].privN || 0) + (v.priv || 0) + (v.privIpd || 0) + (v.echo || 0); byClinic[c].privO = (byClinic[c].privO || 0) + (v.priv || 0); byClinic[c].privI = (byClinic[c].privI || 0) + (v.privIpd || 0); byClinic[c].privE = (byClinic[c].privE || 0) + (v.echo || 0); }
       byClinic[c].consultUsd = (byClinic[c].consultUsd || 0) + (v.consult || 0) * r.consult;
       byClinic[c].ipdUsd = (byClinic[c].ipdUsd || 0) + (v.ipd || 0) * r.ipd;
     });
@@ -3591,7 +3591,8 @@ function renderIncome() {
       '<table class="pay"><tbody>' +
       line('Consult', d.consult, d.consultUsd || 0) +
       line('IPD', d.ipd, d.ipdUsd || 0) +
-      line('Consult ក្រៅ', d.extraConsult || 0, d.extraConsult || 0) +
+      (name === 'SPV' ? line('👤 ជំងឺឯកជន<br><span style="font-weight:400;font-size:10.5px;color:var(--sub);">OPD ' + (d.privO || 0) + ' · IPD ' + (d.privI || 0) + ' · Echo ' + (d.privE || 0) + '</span>', d.privN || 0, d.privUsd || 0) : '') +
+      ((name !== 'SPV' || (d.extraConsult || 0) > 0) ? line('Consult ក្រៅ', d.extraConsult || 0, d.extraConsult || 0) : '') +
       '<tr style="font-weight:700;"><td>សរុប</td><td class="num">' + fmtUsd(d.usd) + '<br><span style="font-weight:400;font-size:11px;color:var(--sub);">' + fmtKhr(d.khr) + '</span></td></tr>' +
       '</tbody></table></div>';
   }
