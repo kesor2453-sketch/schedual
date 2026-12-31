@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>តារាងវេន SPV + HMV</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#2563eb">
+<meta name="theme-color" content="#f2f4f9">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -298,6 +298,31 @@
   .tab-menu .tab .tab-ic{font-size:18px;transform:none !important}
   .tab-menu .tab span:last-child{display:inline;word-break:normal;overflow:visible}
   .tab.tab-more.open{background:var(--tint);color:var(--brand)}
+/* ===== v205 modern iOS-style layer ===== */
+  :root{--bg:#f2f4f9;--brand:#0a74f0;--radius:20px;--shadow:0 1px 2px rgba(15,23,42,.04),0 10px 30px rgba(15,23,42,.06);}
+  body{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Inter','Noto Sans Khmer',sans-serif;background:var(--bg);-webkit-tap-highlight-color:transparent;}
+  .card{border-radius:22px !important;border:0 !important;box-shadow:0 1px 2px rgba(15,23,42,.04),0 10px 30px rgba(15,23,42,.06) !important;}
+  #panel-income .card{border:0 !important;border-radius:22px !important;}
+  .modal-box{border-radius:24px !important;box-shadow:0 24px 60px rgba(15,23,42,.28) !important;}
+  button{transition:transform .12s ease,background-color .15s ease,box-shadow .15s ease,color .15s ease;}
+  button:not(:disabled):active,.tab:active,.btn:active{transform:scale(.96);}
+  input[type=text],input[type=number],input[type=search],input[type=password],input[type=date],select,textarea{border-radius:12px;transition:border-color .15s,box-shadow .15s,background-color .15s;}
+  input:focus,select:focus,textarea:focus{outline:none !important;border-color:var(--brand) !important;box-shadow:0 0 0 4px rgba(10,116,240,.15) !important;}
+  .panel.active{animation:pfade .28s ease;}
+  @keyframes pfade{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+  .rxv-tabs{background:#e6e9f1;border-radius:14px;padding:3px !important;gap:2px !important;width:fit-content;max-width:100%;}
+  .rxv-tabs button{border:0 !important;background:transparent !important;color:#4b5565 !important;border-radius:11px !important;padding:9px 14px !important;box-shadow:none !important;font-weight:600 !important;}
+  .rxv-tabs button[aria-selected="true"]{background:#fff !important;color:#0f172a !important;box-shadow:0 1px 4px rgba(15,23,42,.16) !important;font-weight:700 !important;}
+  @media (max-width:720px){
+    header.top{background:rgba(242,244,249,.96) !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important;border-bottom:.5px solid rgba(15,23,42,.1);}   /* no blur here: the fixed bottom tabs live inside this header */
+    body{padding-bottom:calc(98px + env(safe-area-inset-bottom));}
+    .tabs{left:12px !important;right:12px !important;width:auto !important;bottom:calc(10px + env(safe-area-inset-bottom)) !important;border-radius:28px !important;padding:6px !important;
+      background:rgba(255,255,255,.8) !important;backdrop-filter:saturate(180%) blur(22px);-webkit-backdrop-filter:saturate(180%) blur(22px);
+      box-shadow:0 12px 34px rgba(15,23,42,.2),0 0 0 .5px rgba(15,23,42,.08) !important;}
+    .tab{border-radius:22px !important;}
+    .tab.active,.tab.active:hover{background:rgba(10,116,240,.12) !important;color:var(--brand) !important;}
+    .tab-menu{border-radius:20px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);background:rgba(255,255,255,.92);}
+  }
 .rxv td.zero{color:var(--rmuted);opacity:.45;} .rxv th.soft,.rxv td.soft{color:var(--rmuted);}
   .rxv tbody tr.today td{background:var(--rsoft);} .rxv tbody tr.we td{color:#dc2626;} .rxv tbody tr.we td:first-child{font-weight:600;}
   .rxv-status{color:var(--rmuted);font-size:.85rem;padding:30px 0;text-align:center;} .rxv-status.err{color:#dc2626;}
