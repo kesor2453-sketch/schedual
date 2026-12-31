@@ -3690,7 +3690,7 @@ function renderIncomeTable() {
     .concat(clinics.filter(function (c) { return c !== 'SPV' && c !== 'HMV'; }).sort());
 
   window.__rxSum = 0; var sumC = {}, sumI = {}, sumPriv = 0, sumPrivI = 0, sumEcho = 0;
-  var colCount = 3 + orderedClinics.length * 2 + (orderedClinics.indexOf('SPV') !== -1 ? 4 : 0);
+  var colCount = 4 + orderedClinics.length * 2 + (orderedClinics.indexOf('SPV') !== -1 ? 4 : 0);
   loadRx();   // reference numbers (💊) come from Prescriptions-by-doctor
   var h1 = '<th rowspan="2" style="text-align:left;">កាលបរិច្ឆេទ</th>', h2 = '';
   orderedClinics.forEach(function (c) {
@@ -3703,7 +3703,7 @@ function renderIncomeTable() {
       h2 += '<th class="group-spv">OPD</th><th class="group-spv">IPD</th><th class="group-spv">Echo</th>';
     }
   });
-  h1 += '<th rowspan="2">ចំណូល<br>Consult+IPD<br>+ឯកជន</th><th rowspan="2">ចំណូលវេន</th><th rowspan="2">សរុបថ្ងៃ</th>';
+  h1 += '<th rowspan="2">ចំណូល<br>Consult+IPD</th><th rowspan="2">ចំណូល<br>ឯកជន</th><th rowspan="2">ចំណូលវេន</th><th rowspan="2">សរុបថ្ងៃ</th>';
   var html = '<thead><tr>' + h1 + '</tr><tr>' + h2 + '</tr></thead><tbody>';
   var anyRow = false;
   var rates = getRatesForMonth(y, m);
@@ -3719,18 +3719,18 @@ function renderIncomeTable() {
     sumPriv += ((entryByClinic.SPV || {}).priv || 0); sumPrivI += ((entryByClinic.SPV || {}).privIpd || 0); sumEcho += ((entryByClinic.SPV || {}).echo || 0);
     orderedClinics.forEach(function (c) { var v0 = entryByClinic[c] || {}; sumC[c] = (sumC[c] || 0) + (v0.consult || 0); sumI[c] = (sumI[c] || 0) + (v0.ipd || 0); });
     var dow = new Date(y, m - 1, d).getDay();
-    var consultIpdUsd = 0;
+    var consultIpdUsd = 0, privUsdDay = 0;
     orderedClinics.forEach(function (c) {
       var v = entryByClinic[c] || { consult: 0, ipd: 0 };
       var r = getClinicRate(rates, c);
       consultIpdUsd += (v.consult || 0) * r.consult + (v.ipd || 0) * r.ipd;
-      if (c === 'SPV') consultIpdUsd += privUsdOf(v, privRates(rates));
+      if (c === 'SPV') privUsdDay += privUsdOf(v, privRates(rates));
     });
 
     var workedClinics = lindaClinicsForRow(rowForDate(dateStr));
     var dutyPay = getMyDutyPayForDate(dateStr);
     var dutyUsd = dutyPay ? dutyPay.usd : 0;
-    var dayTotal = consultIpdUsd + dutyUsd;
+    var dayTotal = consultIpdUsd + privUsdDay + dutyUsd;
     // 12-hour NIGHT-only = red; 12-hour DAY-only = green; 24-hour (two
     // periods, e.g. day+night or both clinics) = blue.
     var dutyStyle = '';
@@ -3778,6 +3778,7 @@ function renderIncomeTable() {
     html += '<tr' + (offDuty ? ' style="background:#fff1f1;color:#c92a2a;"' : '') + '><td class="date-cell"' + (offDuty || wkEnd ? ' style="color:#c92a2a;"' : '') + '>' + d + '/' + pad2(m) + badges + '<span class="dow"' + (wkEnd ? ' style="color:#c92a2a;"' : '') + '>' + DOW_KM[DOW_NAMES_EN[dow]] + '</span></td>' +
       cells +
       '<td>' + roBox(fmtUsd(consultIpdUsd), 'font-weight:600;') + '</td>' +
+      '<td>' + roBox(fmtUsd(privUsdDay), 'font-weight:600;color:#0e7490;') + '</td>' +
       '<td>' + roBox(fmtUsd(dutyUsd), 'font-weight:600;' + dutyStyle) + '</td>' +
       '<td>' + roBox(fmtUsd(dayTotal), 'font-weight:700;') + '</td></tr>';
   }
@@ -3804,6 +3805,7 @@ function renderIncomeTable() {
     extraCells +
     '<td>' + roBox(fmtUsd(extraUsd), 'font-weight:600;') + '</td>' +
     '<td>' + roBox('—', 'color:#c3c9d3;') + '</td>' +
+    '<td>' + roBox('—', 'color:#c3c9d3;') + '</td>' +
     '<td>' + roBox(fmtUsd(extraUsd), 'font-weight:700;') + '</td></tr>';
 
   // month totals row — 💊 Rx is the sum of the numbers shown in its column (reference only)
@@ -3817,7 +3819,7 @@ function renderIncomeTable() {
           ((hasRx && (sumC.SPV || 0) > 0) ? '<div style="font-size:10px;font-weight:600;color:' + (diff === 0 ? '#15803d' : '#c2410c') + ';">Consult ' + (sumC.SPV || 0) + (diff === 0 ? ' ✓' : ' (' + (diff > 0 ? '+' : '') + diff + ')') + '</div>' : '') + '</td><td style="text-align:center;color:#0e7490;">' + sumPriv + '</td><td style="text-align:center;color:#0e7490;">' + sumPrivI + '</td><td style="text-align:center;color:#0e7490;">' + sumEcho + '</td>';
       }
       return '<td style="text-align:center;">' + (sumC[c] || 0) + '</td><td style="text-align:center;">' + (sumI[c] || 0) + '</td>' + rxT;
-    }).join('') + '<td></td><td></td><td></td></tr>';
+    }).join('') + '<td></td><td></td><td></td><td></td></tr>';
   html += '</tbody>';
   document.getElementById('incomeEntriesTable').innerHTML = html;
   (function () { var t = document.getElementById('incomeEntriesTable'), r = t.tHead && t.tHead.rows[0]; if (r) t.style.setProperty('--ih1', r.getBoundingClientRect().height + 'px'); })();
